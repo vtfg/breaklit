@@ -1,4 +1,5 @@
 import dns from "node:dns"
+import { setImmediate as nextTurn } from "node:timers/promises"
 import { faultkit, type RunReport } from "@faultkit/core"
 import { firecrawl } from "@faultkit/providers"
 import { Firecrawl, SdkError } from "firecrawl"
@@ -415,6 +416,54 @@ describe("Firecrawl integration", () => {
     },
   )
 
+  it("keeps SDK retries blocked after the run deadline until the SDK call settles", async () => {
+    const originalFetch = globalThis.fetch
+    const settled = Promise.withResolvers<void>()
+
+    try {
+      const report = await faultkit.run({
+        timeoutMs: 100,
+        providers: [
+          firecrawl({
+            scrape: firecrawl.scrape.sequence(["bad-gateway", "success"]),
+          }),
+        ],
+        execute: async () => {
+          try {
+            return await client.scrape("https://example.com")
+          } finally {
+            settled.resolve()
+          }
+        },
+      })
+
+      expect(report).toMatchObject({
+        status: "failed",
+        execution: { status: "pending" },
+        timeout: { code: "EXECUTION_TIMEOUT", timeoutMs: 100 },
+        counters: [{ provider: "firecrawl", operation: "scrape", count: 1 }],
+        requests: [
+          expect.objectContaining({
+            number: 1,
+            status: 502,
+            outcome: "bad-gateway",
+          }),
+        ],
+      })
+      const snapshot = JSON.stringify(report)
+
+      await settled.promise
+      await nextTurn()
+
+      expect(JSON.stringify(report)).toBe(snapshot)
+      expect(globalThis.fetch).toBe(originalFetch)
+      expect(dns.lookup).not.toHaveBeenCalled()
+    } finally {
+      await settled.promise
+      await nextTurn()
+    }
+  })
+
   it("rejects unmatched provider traffic even when the workflow catches it", async () => {
     await expect(
       faultkit.run({
@@ -445,7 +494,12 @@ describe("Firecrawl integration", () => {
       status: "failed",
       execution: { status: "threw", error },
       scenarios: [
-        { provider: "firecrawl", operation: "scrape", scenario: "rate-limit" },
+        {
+          provider: "firecrawl",
+          operation: "scrape",
+          scenario: "rate-limit",
+          maxCalls: 20,
+        },
       ],
       counters: [{ provider: "firecrawl", operation: "scrape", count: 0 }],
       requests: [],

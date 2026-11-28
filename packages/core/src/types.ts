@@ -21,9 +21,15 @@ export interface ProviderDefinition {
   operations: readonly ProviderOperation[]
 }
 
+export interface RunContext {
+  readonly signal: AbortSignal
+}
+
 export interface RunOptions<T> {
-  execute: () => Promise<T>
+  execute: (context: RunContext) => Promise<T>
   providers?: readonly ProviderDefinition[]
+  maxCalls?: number
+  timeoutMs?: number
 }
 
 export interface RequestCounter {
@@ -69,6 +75,10 @@ export interface RunMetrics {
   counters: RequestCounter[]
   requests: RequestEvent[]
   limit?: RequestLimit
+  timeout?: {
+    code: "EXECUTION_TIMEOUT"
+    timeoutMs: number
+  }
 }
 
 export type RunReport<T> = RunMetrics &
@@ -79,11 +89,16 @@ export type RunReport<T> = RunMetrics &
       }
     | {
         status: "failed"
-        execution: { status: "threw"; error: unknown }
+        execution: { status: "threw"; error: unknown } | { status: "pending" }
       }
     | {
         status: "failed"
         execution: { status: "returned"; value: T }
         limit: RequestLimit
+      }
+    | {
+        status: "failed"
+        execution: { status: "returned"; value: T }
+        timeout: { code: "EXECUTION_TIMEOUT"; timeoutMs: number }
       }
   )

@@ -1,10 +1,11 @@
 import { HttpInterceptionError, withHttpInterception } from "@faultkit/http"
 
 import { RequestCounters } from "./counters"
-import { RequestLimitError } from "./random"
+import { RequestLimitError, RunTimeoutError } from "./limits"
 import type {
   RequestEvent,
   RequestLimit,
+  RunMetrics,
   RunOptions,
   RunReport,
   ScenarioConfiguration,
@@ -13,26 +14,50 @@ import type {
 async function run<T>({
   execute,
   providers = [],
+  maxCalls,
+  timeoutMs = 30_000,
 }: RunOptions<T>): Promise<RunReport<T>> {
+  if (
+    maxCalls !== undefined &&
+    (!Number.isSafeInteger(maxCalls) || maxCalls < 1)
+  ) {
+    throw new TypeError("maxCalls must be a positive safe integer.")
+  }
+
+  if (
+    !Number.isInteger(timeoutMs) ||
+    timeoutMs < 1 ||
+    timeoutMs > 0x7fff_ffff
+  ) {
+    throw new TypeError("timeoutMs must be a positive 32-bit integer.")
+  }
+
   const startedAt = performance.now()
+  const controller = new AbortController()
   const counters = new RequestCounters()
   const requests: RequestEvent[] = []
   const scenarios: ScenarioConfiguration[] = []
   let limit: RequestLimit | undefined
-  let report: RunReport<T> | undefined
+  let timeout: RunMetrics["timeout"]
+  let execution: RunReport<T>["execution"] | undefined
 
   const mocks = providers.flatMap(({ id: provider, origin, operations }) =>
     operations.map(({ name: operation, method, path, scenario }) => {
+      const operationMaxCalls =
+        "maxCalls" in scenario
+          ? Math.min(maxCalls ?? Infinity, scenario.maxCalls)
+          : (maxCalls ?? 20)
+
       counters.register(provider, operation)
       scenarios.push({
         provider,
         operation,
         scenario: scenario.id,
+        maxCalls: operationMaxCalls,
         ...("seed" in scenario
           ? {
               seed: scenario.seed,
               failureRate: scenario.failureRate,
-              maxCalls: scenario.maxCalls,
               errors: [...scenario.errors],
             }
           : {}),
@@ -62,6 +87,10 @@ async function run<T>({
               event.seed = selected.seed
             }
 
+            if (event.number > operationMaxCalls) {
+              throw new RequestLimitError(event.number, operationMaxCalls)
+            }
+
             if ("step" in selected) {
               selected = selected.step(event.number)
               event.outcome = selected.id
@@ -81,6 +110,7 @@ async function run<T>({
                 maxCalls: error.maxCalls,
               }
               event.error = error.code
+              controller.abort(error)
             }
 
             throw error
@@ -92,55 +122,94 @@ async function run<T>({
     }),
   )
 
-  const executeWorkflow = async (): Promise<RunReport<T>> => {
-    let execution: RunReport<T>["execution"]
+  const { promise: deadline, resolve: resolveDeadline } =
+    Promise.withResolvers<RunReport<T>["execution"]>()
+  const expire = () => {
+    if (timeout) return
 
+    const error = new RunTimeoutError(timeoutMs)
+    timeout = { code: error.code, timeoutMs }
+    controller.abort(error)
+    resolveDeadline({ status: "pending" })
+  }
+  const remainingMs = timeoutMs - (performance.now() - startedAt)
+  const timer = setTimeout(expire, Math.max(1, remainingMs))
+
+  if (remainingMs <= 0) expire()
+
+  const executeWorkflow = async (): Promise<RunReport<T>["execution"]> => {
     try {
-      execution = { status: "returned", value: await execute() }
+      controller.signal.throwIfAborted()
+      execution = {
+        status: "returned",
+        value: await execute({ signal: controller.signal }),
+      }
     } catch (error) {
       execution = { status: "threw", error }
     }
 
-    const metrics = {
-      scenarios,
-      counters: counters.snapshot(),
-      requests: [...requests],
-      ...(limit ? { limit } : {}),
-    }
+    if (performance.now() - startedAt >= timeoutMs) expire()
 
-    if (execution.status === "threw") {
-      report = { ...metrics, status: "failed", execution }
-    } else if (limit) {
-      report = { ...metrics, status: "failed", execution, limit }
-    } else {
-      report = { ...metrics, status: "unverified", execution }
-    }
-
-    return report
+    return execution
   }
 
-  if (providers.length === 0) return executeWorkflow()
-
-  try {
-    return await withHttpInterception(
-      {
-        protectedOrigins: providers.map((provider) => provider.origin),
-        mocks,
-      },
-      executeWorkflow,
-    )
-  } catch (error) {
+  const work = (
+    providers.length === 0
+      ? executeWorkflow()
+      : withHttpInterception(
+          {
+            protectedOrigins: providers.map((provider) => provider.origin),
+            mocks,
+            signal: controller.signal,
+          },
+          executeWorkflow,
+        )
+  ).catch((error: unknown) => {
     if (
       error instanceof HttpInterceptionError &&
-      error.cause instanceof RequestLimitError &&
-      limit &&
-      report
+      execution &&
+      ((error.cause instanceof RequestLimitError && limit) ||
+        (error.code === "SESSION_ABORTED" && controller.signal.aborted))
     ) {
-      return report
+      return execution
     }
 
     throw error
+  })
+
+  let outcome: RunReport<T>["execution"]
+
+  try {
+    outcome = await Promise.race([work, deadline])
+  } finally {
+    clearTimeout(timer)
   }
+
+  if (performance.now() - startedAt >= timeoutMs) expire()
+
+  outcome = execution ?? outcome
+
+  const metrics = {
+    scenarios,
+    counters: counters.snapshot(),
+    requests: requests.map((event) => ({ ...event })),
+    ...(limit ? { limit } : {}),
+    ...(timeout ? { timeout } : {}),
+  }
+
+  if (outcome.status !== "returned") {
+    return { ...metrics, status: "failed", execution: outcome }
+  }
+
+  if (timeout) {
+    return { ...metrics, status: "failed", execution: outcome, timeout }
+  }
+
+  if (limit) {
+    return { ...metrics, status: "failed", execution: outcome, limit }
+  }
+
+  return { ...metrics, status: "unverified", execution: outcome }
 }
 
 export const faultkit = { run }

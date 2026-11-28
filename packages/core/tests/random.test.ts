@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { RandomScenario, RequestLimitError, SeededRandom } from "../src/random"
+import { RequestLimitError } from "../src/limits"
+import { RandomScenario, SeededRandom } from "../src/random"
 import { faultkit } from "../src/runner"
 
 const failure = { id: "failure", response: () => Response.error() }

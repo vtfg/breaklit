@@ -1,8 +1,8 @@
+export { RequestLimitError, RunTimeoutError } from "./limits"
 export {
   type RandomOptions,
   RandomScenario,
   type RandomScenarioOptions,
-  RequestLimitError,
   SeededRandom,
 } from "./random"
 export { faultkit } from "./runner"
@@ -13,6 +13,7 @@ export type {
   RequestCounter,
   RequestEvent,
   RequestLimit,
+  RunContext,
   RunMetrics,
   RunOptions,
   RunReport,

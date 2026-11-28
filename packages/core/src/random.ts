@@ -1,5 +1,6 @@
 import { createHash, randomInt } from "node:crypto"
 
+import { RequestLimitError } from "./limits"
 import type { Scenario } from "./types"
 
 export interface RandomOptions {
@@ -28,20 +29,6 @@ export class SeededRandom {
     const digest = createHash("sha256").update(`${this.seed}:${index}`).digest()
 
     return digest.readUInt32BE(stream * 4) / 0x1_0000_0000
-  }
-}
-
-export class RequestLimitError extends Error {
-  override readonly name = "RequestLimitError"
-  readonly code = "MAX_CALLS_EXCEEDED"
-
-  constructor(
-    readonly number: number,
-    readonly maxCalls: number,
-  ) {
-    super(
-      `Request ${number} exceeds the maximum of ${maxCalls} matching calls.`,
-    )
   }
 }
 

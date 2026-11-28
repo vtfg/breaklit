@@ -1,3 +1,4 @@
+import { setImmediate as nextTurn } from "node:timers/promises"
 import { passthrough } from "msw"
 import { http } from "msw/http"
 import { setupServer } from "msw/node"
@@ -11,19 +12,25 @@ export interface HttpMock {
 export interface HttpInterceptionOptions {
   protectedOrigins: readonly string[]
   mocks: readonly HttpMock[]
+  signal?: AbortSignal
 }
 
 export class HttpInterceptionError extends Error {
   override readonly name = "HttpInterceptionError"
 
   constructor(
-    readonly code: "UNMATCHED_REQUEST" | "MOCK_RESPONSE_FAILED",
+    readonly code:
+      | "UNMATCHED_REQUEST"
+      | "MOCK_RESPONSE_FAILED"
+      | "SESSION_ABORTED",
     options?: ErrorOptions,
   ) {
     super(
       code === "UNMATCHED_REQUEST"
         ? "A request to a protected origin has no matching mock."
-        : "A mock failed to produce a valid Response.",
+        : code === "SESSION_ABORTED"
+          ? "The HTTP interception session was aborted."
+          : "A mock failed to produce a valid Response.",
       options,
     )
   }
@@ -31,7 +38,7 @@ export class HttpInterceptionError extends Error {
 
 const sessionKey = Symbol.for("@faultkit/http/active-session")
 const sessionState = globalThis as typeof globalThis & {
-  [sessionKey]?: boolean
+  [sessionKey]?: true | AbortSignal
 }
 
 function parseHttpUrl(value: string): URL {
@@ -53,12 +60,24 @@ export async function withHttpInterception<T>(
   options: HttpInterceptionOptions,
   execute: () => Promise<T>,
 ): Promise<T> {
-  if (sessionState[sessionKey]) {
-    throw new Error("HTTP interception sessions must run sequentially.")
+  const active = sessionState[sessionKey]
+
+  if (active) {
+    throw new Error(
+      active !== true && active.aborted
+        ? "HTTP interception sessions must run sequentially. Cancelled work is still running."
+        : "HTTP interception sessions must run sequentially.",
+    )
   }
 
   if (options.protectedOrigins.length === 0) {
     throw new TypeError("At least one protected origin is required.")
+  }
+
+  if (options.signal?.aborted) {
+    throw new HttpInterceptionError("SESSION_ABORTED", {
+      cause: options.signal.reason,
+    })
   }
 
   const protectedOrigins = new Set(
@@ -93,11 +112,19 @@ export async function withHttpInterception<T>(
   })
 
   let failure: HttpInterceptionError | undefined
+  let closing = false
+  const responses = new Set<Promise<Response>>()
   const server = setupServer(
     http.all("*", async ({ request }) => {
       const url = new URL(request.url)
       if (!protectedOrigins.has(url.origin)) {
         return passthrough()
+      }
+
+      if (closing || options.signal?.aborted) {
+        // Yield so cancelled retry loops cannot starve execution deadlines.
+        await nextTurn()
+        return Response.error()
       }
 
       const mock = mocks.find(
@@ -111,8 +138,17 @@ export async function withHttpInterception<T>(
         return Response.error()
       }
 
+      let pending: Promise<Response> | undefined
+
       try {
-        const response = await mock.respond(request)
+        pending = Promise.resolve(mock.respond(request))
+        responses.add(pending)
+        const response = await pending
+
+        if (closing || options.signal?.aborted) {
+          return Response.error()
+        }
+
         if (!(response instanceof Response)) {
           throw new TypeError("Invalid mock response.")
         }
@@ -122,19 +158,31 @@ export async function withHttpInterception<T>(
           cause: error,
         })
         return Response.error()
+      } finally {
+        if (pending) responses.delete(pending)
       }
     }),
   )
 
-  sessionState[sessionKey] = true
+  sessionState[sessionKey] = options.signal ?? true
   try {
     server.listen({ onUnhandledFrame: "error" })
     const result = await execute()
     if (failure) throw failure
+
+    if (options.signal?.aborted) {
+      throw new HttpInterceptionError("SESSION_ABORTED", {
+        cause: options.signal.reason,
+      })
+    }
+
     return result
   } catch (error) {
     throw failure ?? error
   } finally {
+    closing = true
+    await Promise.allSettled(responses)
+
     try {
       server.close()
     } finally {

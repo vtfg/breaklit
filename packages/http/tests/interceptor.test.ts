@@ -74,6 +74,163 @@ describe("HTTP interception", () => {
     expect(network).not.toHaveBeenCalled()
   })
 
+  it("rejects an already-aborted session before patching transports", async () => {
+    const originalFetch = globalThis.fetch
+    const reason = new Error("Cancelled")
+    const execute = vi.fn(async () => undefined)
+
+    await expect(
+      withHttpInterception(
+        {
+          protectedOrigins: [apiOrigin],
+          mocks: [mockEndpoint()],
+          signal: AbortSignal.abort(reason),
+        },
+        execute,
+      ),
+    ).rejects.toMatchObject({ code: "SESSION_ABORTED", cause: reason })
+
+    expect(execute).not.toHaveBeenCalled()
+    expect(globalThis.fetch).toBe(originalFetch)
+  })
+
+  it("blocks matched, unmatched, and native HTTPS traffic after cancellation", async () => {
+    const network = forbidNetwork()
+    const originalFetch = globalThis.fetch
+    const controller = new AbortController()
+    const reason = new Error("Cancelled")
+    const respond = vi.fn(() => Response.json({ message: "Unused" }))
+
+    await expect(
+      withHttpInterception(
+        {
+          protectedOrigins: [apiOrigin],
+          mocks: [{ ...mockEndpoint(), respond }],
+          signal: controller.signal,
+        },
+        async () => {
+          controller.abort(reason)
+
+          await expect(fetch(endpoint, { method: "POST" })).rejects.toThrow()
+          await expect(fetch(`${apiOrigin}/unknown`)).rejects.toThrow()
+          await expect(
+            new Promise((resolve, reject) => {
+              const request = https.request(
+                endpoint,
+                { method: "POST" },
+                (response) => {
+                  response.resume()
+                  resolve(response.statusCode)
+                },
+              )
+
+              request.on("error", reject)
+              request.end()
+            }),
+          ).rejects.toThrow()
+        },
+      ),
+    ).rejects.toMatchObject({ code: "SESSION_ABORTED", cause: reason })
+
+    expect(respond).not.toHaveBeenCalled()
+    expect(network).not.toHaveBeenCalled()
+    expect(globalThis.fetch).toBe(originalFetch)
+  })
+
+  it("discards an in-flight mock response after cancellation", async () => {
+    const network = forbidNetwork()
+    const controller = new AbortController()
+    const started = Promise.withResolvers<void>()
+    const response = Promise.withResolvers<Response>()
+
+    await expect(
+      withHttpInterception(
+        {
+          protectedOrigins: [apiOrigin],
+          mocks: [
+            {
+              ...mockEndpoint(),
+              respond: () => {
+                started.resolve()
+                return response.promise
+              },
+            },
+          ],
+          signal: controller.signal,
+        },
+        async () => {
+          const request = fetch(endpoint, { method: "POST" })
+          const rejected = expect(request).rejects.toThrow()
+          await started.promise
+
+          controller.abort()
+          response.resolve(Response.json({ message: "Too late" }))
+          await rejected
+        },
+      ),
+    ).rejects.toMatchObject({ code: "SESSION_ABORTED" })
+
+    expect(network).not.toHaveBeenCalled()
+  })
+
+  it("retains the guard until pending mock work settles after an aborted fetch", async () => {
+    const network = forbidNetwork()
+    const originalFetch = globalThis.fetch
+    const controller = new AbortController()
+    const started = Promise.withResolvers<void>()
+    const response = Promise.withResolvers<Response>()
+    const callbackFinished = Promise.withResolvers<void>()
+    const run = withHttpInterception(
+      {
+        protectedOrigins: [apiOrigin],
+        mocks: [
+          {
+            ...mockEndpoint(),
+            respond: () => {
+              started.resolve()
+              return response.promise
+            },
+          },
+        ],
+        signal: controller.signal,
+      },
+      async () => {
+        const request = fetch(endpoint, {
+          method: "POST",
+          signal: controller.signal,
+        })
+        const rejected = expect(request).rejects.toThrow()
+        await started.promise
+
+        controller.abort()
+        await rejected
+        callbackFinished.resolve()
+      },
+    )
+    const aborted = expect(run).rejects.toMatchObject({
+      code: "SESSION_ABORTED",
+    })
+
+    try {
+      await callbackFinished.promise
+
+      await expect(fetch(endpoint, { method: "POST" })).rejects.toThrow()
+      await expect(
+        withHttpInterception(
+          { protectedOrigins: [apiOrigin], mocks: [] },
+          async () => undefined,
+        ),
+      ).rejects.toThrow("still running")
+      expect(globalThis.fetch).not.toBe(originalFetch)
+      expect(network).not.toHaveBeenCalled()
+    } finally {
+      response.resolve(Response.json({ message: "Too late" }))
+      await aborted
+    }
+
+    expect(globalThis.fetch).toBe(originalFetch)
+  })
+
   it.each([
     { method: "GET", path: "/items" },
     { method: "POST", path: "/unknown" },
