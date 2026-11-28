@@ -1,19 +1,60 @@
 import { withHttpInterception } from "@faultkit/http"
 
-import type { RunOptions, RunReport } from "./types.js"
+import { createRequestCounters } from "./counters"
+import type { RequestEvent, RunOptions, RunReport } from "./types"
 
 async function run<T>({
   execute,
   providers = [],
 }: RunOptions<T>): Promise<RunReport<T>> {
+  const startedAt = performance.now()
+  const counters = createRequestCounters()
+  const requests: RequestEvent[] = []
+  const mocks = providers.flatMap(({ id: provider, origin, operations }) =>
+    operations.map(({ name: operation, method, path, scenario }) => {
+      counters.register(provider, operation)
+      return {
+        method,
+        url: new URL(path, origin).href,
+        respond: () => {
+          const requestStartedAt = performance.now()
+          const event: RequestEvent = {
+            provider,
+            operation,
+            requestNumber: counters.increment(provider, operation),
+            method: method.toUpperCase(),
+            scenario: scenario.id,
+            startedAtMs: requestStartedAt - startedAt,
+            durationMs: 0,
+          }
+          requests.push(event)
+          try {
+            const response = scenario.createResponse()
+            event.status = response.status
+            return response
+          } finally {
+            event.durationMs = performance.now() - requestStartedAt
+          }
+        },
+      }
+    }),
+  )
+  const metrics = () => ({
+    counters: counters.snapshot(),
+    requests: [...requests],
+  })
+
   const executeWorkflow = async (): Promise<RunReport<T>> => {
     try {
+      const value = await execute()
       return {
+        ...metrics(),
         status: "unverified",
-        execution: { status: "returned", value: await execute() },
+        execution: { status: "returned", value },
       }
     } catch (error) {
       return {
+        ...metrics(),
         status: "failed",
         execution: { status: "threw", error },
       }
@@ -25,13 +66,7 @@ async function run<T>({
   return withHttpInterception(
     {
       protectedOrigins: providers.map((provider) => provider.origin),
-      mocks: providers.flatMap((provider) =>
-        provider.operations.map((operation) => ({
-          method: operation.method,
-          url: new URL(operation.path, provider.origin).href,
-          respond: operation.scenario.createResponse,
-        })),
-      ),
+      mocks,
     },
     executeWorkflow,
   )

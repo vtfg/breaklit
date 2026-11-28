@@ -21,12 +21,36 @@ export interface RunOptions<T> {
   providers?: readonly ProviderDefinition[]
 }
 
-export type RunReport<T> =
-  | {
-      status: "unverified"
-      execution: { status: "returned"; value: T }
-    }
-  | {
-      status: "failed"
-      execution: { status: "threw"; error: unknown }
-    }
+export interface RequestCounter {
+  provider: string
+  operation: string
+  count: number
+}
+
+export interface RequestEvent {
+  provider: string
+  operation: string
+  requestNumber: number
+  method: string
+  scenario: string
+  status?: number
+  startedAtMs: number
+  durationMs: number
+}
+
+export interface RunMetrics {
+  counters: RequestCounter[]
+  requests: RequestEvent[]
+}
+
+export type RunReport<T> = RunMetrics &
+  (
+    | {
+        status: "unverified"
+        execution: { status: "returned"; value: T }
+      }
+    | {
+        status: "failed"
+        execution: { status: "threw"; error: unknown }
+      }
+  )

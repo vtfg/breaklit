@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it } from "vitest"
 
-import { faultkit } from "./runner"
+import { faultkit } from "../src/runner"
 
 describe("Workflow runner", () => {
   it("preserves generic return values without claiming a verified pass", async () => {
@@ -10,5 +10,7 @@ describe("Workflow runner", () => {
       throw new Error("Expected workflow result.")
     expectTypeOf(report.execution.value).toEqualTypeOf<{ count: number }>()
     expect(report.execution.value.count).toBe(3)
+    expect(report.counters).toEqual([])
+    expect(report.requests).toEqual([])
   })
 })

@@ -4,7 +4,7 @@ import { createServer } from "node:http"
 import https from "node:https"
 import { describe, expect, it, vi } from "vitest"
 
-import { HttpInterceptionError, withHttpInterception } from "./interceptor"
+import { HttpInterceptionError, withHttpInterception } from "../src/interceptor"
 
 const apiOrigin = "https://api.example.test"
 const endpoint = `${apiOrigin}/items`

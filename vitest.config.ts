@@ -8,7 +8,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["packages/*/src/**/*.test.ts", "tests/*.test.ts"],
+    include: ["packages/*/tests/**/*.test.ts", "tests/*.test.ts"],
     fileParallelism: false,
     restoreMocks: true,
     unstubEnvs: true,

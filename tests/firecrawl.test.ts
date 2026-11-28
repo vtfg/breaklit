@@ -1,6 +1,5 @@
 import dns from "node:dns"
 import { faultkit } from "@faultkit/core"
-import { withHttpInterception } from "@faultkit/http"
 import { firecrawl } from "@faultkit/providers"
 import { Firecrawl, SdkError } from "firecrawl"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -19,11 +18,9 @@ describe("Firecrawl integration", () => {
   })
 
   it("injects a rate limit using the documented provider syntax", async () => {
-    const scenario = firecrawl.scrape.rateLimit()
-    const respond = vi.spyOn(scenario, "createResponse")
     const report = await faultkit.run({
       execute: () => client.scrape("https://example.com"),
-      providers: [firecrawl({ scrape: scenario })],
+      providers: [firecrawl({ scrape: firecrawl.scrape.rateLimit() })],
     })
 
     expect(report.status).toBe("failed")
@@ -35,7 +32,21 @@ describe("Firecrawl integration", () => {
       status: 429,
       message: "Rate limit exceeded",
     })
-    expect(respond).toHaveBeenCalledTimes(1)
+    expect(report.counters).toEqual([
+      { provider: "firecrawl", operation: "scrape", count: 1 },
+    ])
+    expect(report.requests).toEqual([
+      {
+        provider: "firecrawl",
+        operation: "scrape",
+        requestNumber: 1,
+        method: "POST",
+        scenario: "rate-limit",
+        status: 429,
+        startedAtMs: expect.any(Number),
+        durationMs: expect.any(Number),
+      },
+    ])
     expect(dns.lookup).not.toHaveBeenCalled()
   })
 
@@ -57,7 +68,7 @@ describe("Firecrawl integration", () => {
       },
     })
 
-    expect(report).toEqual({
+    expect(report).toMatchObject({
       status: "unverified",
       execution: {
         status: "returned",
@@ -73,34 +84,42 @@ describe("Firecrawl integration", () => {
       timeoutMs: 1_000,
       backoffFactor: 0,
     })
-    let requests = 0
-    const result = await withHttpInterception(
-      {
-        protectedOrigins: ["https://api.firecrawl.dev"],
-        mocks: [
-          {
-            method: "POST",
-            url: "https://api.firecrawl.dev/v2/scrape",
-            respond: () => {
-              requests += 1
-              return requests === 1
-                ? Response.json(
-                    { success: false, error: "Bad Gateway" },
-                    { status: 502 },
-                  )
-                : Response.json({
-                    success: true,
-                    data: { markdown: "# Local fixture" },
-                  })
-            },
-          },
-        ],
-      },
-      () => retryingClient.scrape("https://example.com"),
-    )
+    const createResponse = vi
+      .fn(() =>
+        Response.json({
+          success: true,
+          data: { markdown: "# Local fixture" },
+        }),
+      )
+      .mockImplementationOnce(() =>
+        Response.json(
+          { success: false, error: "Bad Gateway" },
+          { status: 502 },
+        ),
+      )
+    const report = await faultkit.run({
+      providers: [
+        firecrawl({ scrape: { id: "retry-fixture", createResponse } }),
+      ],
+      execute: () => retryingClient.scrape("https://example.com"),
+    })
 
-    expect(requests).toBe(2)
-    expect(result.markdown).toBe("# Local fixture")
+    expect(report).toMatchObject({
+      execution: {
+        status: "returned",
+        value: { markdown: "# Local fixture" },
+      },
+      counters: [{ provider: "firecrawl", operation: "scrape", count: 2 }],
+    })
+    expect(
+      report.requests.map(({ requestNumber, status }) => ({
+        requestNumber,
+        status,
+      })),
+    ).toEqual([
+      { requestNumber: 1, status: 502 },
+      { requestNumber: 2, status: 200 },
+    ])
     expect(dns.lookup).not.toHaveBeenCalled()
   })
 
@@ -118,11 +137,43 @@ describe("Firecrawl integration", () => {
           return "handled"
         },
       })
-      expect(report).toEqual({
+      expect(report).toMatchObject({
         status: "unverified",
         execution: { status: "returned", value: "handled" },
+        counters: [{ provider: "firecrawl", operation: "scrape", count: 2 }],
       })
+      expect(report.requests.map(({ requestNumber }) => requestNumber)).toEqual(
+        [1, 2],
+      )
     }
+    expect(dns.lookup).not.toHaveBeenCalled()
+  })
+
+  it("counts concurrent SDK requests in their observed arrival order", async () => {
+    const report = await faultkit.run({
+      providers: [firecrawl({ scrape: firecrawl.scrape.rateLimit() })],
+      execute: () =>
+        Promise.allSettled(
+          Array.from({ length: 4 }, (_, index) =>
+            client.scrape(`https://example.com/${index}`),
+          ),
+        ),
+    })
+
+    expect(report).toMatchObject({
+      counters: [{ provider: "firecrawl", operation: "scrape", count: 4 }],
+      execution: {
+        status: "returned",
+        value: Array.from({ length: 4 }, () => ({
+          status: "rejected",
+          reason: expect.any(SdkError),
+        })),
+      },
+    })
+    expect(report.requests.map(({ requestNumber }) => requestNumber)).toEqual([
+      1, 2, 3, 4,
+    ])
+    expect(report.requests.every(({ status }) => status === 429)).toBe(true)
     expect(dns.lookup).not.toHaveBeenCalled()
   })
 
@@ -152,6 +203,8 @@ describe("Firecrawl integration", () => {
     expect(report).toEqual({
       status: "failed",
       execution: { status: "threw", error },
+      counters: [{ provider: "firecrawl", operation: "scrape", count: 0 }],
+      requests: [],
     })
     if (report.execution.status !== "threw")
       throw new Error("Expected workflow failure.")
@@ -165,10 +218,13 @@ describe("Firecrawl integration", () => {
 
     await import("../examples/firecrawl")
 
-    expect(log).toHaveBeenCalledWith({
-      status: "failed",
-      execution: { status: "threw", error: expect.any(SdkError) },
-    })
+    expect(log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: "failed",
+        execution: { status: "threw", error: expect.any(SdkError) },
+        counters: [{ provider: "firecrawl", operation: "scrape", count: 1 }],
+      }),
+    )
     expect(dns.lookup).not.toHaveBeenCalled()
   })
 })

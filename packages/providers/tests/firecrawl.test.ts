@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { firecrawl } from "./firecrawl"
+import { firecrawl } from "../src/firecrawl"
 
 describe("Firecrawl scenarios", () => {
   it.each([-1, 0.5, Number.NaN, Number.POSITIVE_INFINITY])(
