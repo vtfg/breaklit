@@ -115,7 +115,9 @@ async function run<T>({
             if (catalog?.includes(selected.id)) event.fault = selected.id
 
             const response = selected.response()
-            event.status = response.status
+
+            if (response.type === "error") event.transport = "network-error"
+            else event.status = response.status
 
             return response
           } catch (error) {

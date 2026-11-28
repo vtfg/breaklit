@@ -64,6 +64,18 @@ firecrawl.scrape = {
     return new FirecrawlErrorScenario("server-error")
   },
 
+  networkError(): Scenario {
+    return new FirecrawlErrorScenario("network-error")
+  },
+
+  malformedResponse(): Scenario {
+    return new FirecrawlErrorScenario("malformed-response")
+  },
+
+  incompleteResponse(): Scenario {
+    return new FirecrawlErrorScenario("incomplete-response")
+  },
+
   success(fixture?: FirecrawlScrapeFixtureSource): Scenario {
     return new FirecrawlSuccessScenario(fixture)
   },

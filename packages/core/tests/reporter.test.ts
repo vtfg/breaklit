@@ -42,6 +42,7 @@ describe("Report formatting", () => {
     const reporter = new Reporter(report)
     const text = reporter.text()
 
+    expect(reporter.exitCode).toBe(0)
     expect(text).toContain("FaultKit — Fallback workflow")
     expect(text).toContain("Result: PASSED")
     expect(text).toContain("unavailable: exercised (#1)")
@@ -69,6 +70,7 @@ describe("Report formatting", () => {
     const reporter = new Reporter(report)
     const json = reporter.json()
 
+    expect(reporter.exitCode).toBe(1)
     expect(JSON.parse(json)).toMatchObject({
       status: "failed",
       execution: {
@@ -92,6 +94,7 @@ describe("Report formatting", () => {
     )
 
     expect(reporter.text()).toContain("Result: UNVERIFIED")
+    expect(reporter.exitCode).toBe(2)
     expect(JSON.parse(reporter.json())).toMatchObject({
       status: "unverified",
       assertions: [],

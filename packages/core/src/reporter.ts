@@ -3,6 +3,14 @@ import type { RunReport } from "./types"
 export class Reporter<T> {
   constructor(private readonly report: RunReport<T>) {}
 
+  get exitCode(): 0 | 1 | 2 {
+    return this.report.status === "passed"
+      ? 0
+      : this.report.status === "failed"
+        ? 1
+        : 2
+  }
+
   text(): string {
     const report = this.report
     const lines = [
@@ -58,7 +66,7 @@ export class Reporter<T> {
     if (report.requests.length) lines.push("", "Request timeline:")
     for (const request of report.requests) {
       lines.push(
-        `  +${request.startedAtMs.toFixed(1)} ms ${request.provider}.${request.operation} #${request.number} ${request.outcome ?? request.scenario} → ${request.status ?? request.error ?? "no response"} (${request.injected ? "injected" : "not injected"}, ${request.durationMs.toFixed(1)} ms)`,
+        `  +${request.startedAtMs.toFixed(1)} ms ${request.provider}.${request.operation} #${request.number} ${request.outcome ?? request.scenario} → ${request.status ?? request.transport ?? request.error ?? "no response"} (${request.injected ? "injected" : "not injected"}, ${request.durationMs.toFixed(1)} ms)`,
       )
     }
 

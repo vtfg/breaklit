@@ -2,31 +2,283 @@
 
 Test how your AI agents behave when the APIs they depend on fail — before those failures happen in production.
 
-FaultKit is an open-source, TypeScript-first resilience testing toolkit for AI
-agents and asynchronous workflows. It aims to make realistic API failures easy to
-simulate, reproduce, and test against your existing application code.
+FaultKit runs asynchronous TypeScript workflows under simulated API failures.
+Configure a provider, choose faults, and assert the application outcome. It works
+with your existing agent function and the real provider SDK.
 
-An API failure can change an agent's next decision: retry a request, choose another
-tool, return incomplete information, or stop entirely. FaultKit is designed to
-help you inspect that behavior and verify whether the workflow still meets your
-success criteria.
+The current adapter supports Firecrawl's `scrape` operation. Successful responses
+come from local fixtures; matching requests never fall through to Firecrawl.
 
-## Development
+## Run the example
 
-Install [nvm](https://github.com/nvm-sh/nvm), then run:
+Use Node.js 26.13.1 or newer. To reproduce the repository's environment, install
+[nvm](https://github.com/nvm-sh/nvm), then run:
 
 ```sh
+git clone https://github.com/vtfg/faultkit.git
+cd faultkit
 nvm install
 nvm use
 npm install --global pnpm@12.23.0
-pnpm install
-pnpm test
+pnpm install --frozen-lockfile
+pnpm demo:firecrawl
 ```
 
-Node.js is pinned in `.nvmrc`, and pnpm is pinned in `package.json`.
+The demo builds the packages and runs [examples/firecrawl.ts](examples/firecrawl.ts)
+with the official Firecrawl SDK and a placeholder API key. It prints four reports:
+a failed workflow, recovery with bounded retries, replay of that recovery using
+seed `42`, and a retry loop stopped by its request budget. The failed reports are
+intentional; the demonstration command itself completes normally.
+
+## Minimal test
+
+The built packages in this checkout provide the following API:
+
+```ts
+import { faultkit, Reporter } from "@faultkit/core"
+import { firecrawl } from "@faultkit/providers"
+import { Firecrawl, SdkError } from "firecrawl"
+
+async function agent() {
+  const client = new Firecrawl({ apiKey: "fc-faultkit-demo-placeholder" })
+
+  try {
+    const page = await client.scrape("https://example.com", {
+      formats: ["markdown"],
+    })
+
+    return page.markdown
+  } catch (error) {
+    if (!(error instanceof SdkError)) throw error
+
+    return "# Cached page"
+  }
+}
+
+const report = await faultkit.run({
+  name: "Research fallback",
+  execute: () => agent(),
+  providers: [firecrawl({ scrape: firecrawl.scrape.rateLimit() })],
+  requiredFaults: [
+    { provider: "firecrawl", operation: "scrape", fault: "rate-limit" },
+  ],
+  assertions: {
+    "returns cached content": ({ execution }) =>
+      execution.status === "returned" && execution.value === "# Cached page",
+  },
+})
+
+const reporter = new Reporter(report)
+console.log(reporter.text())
+process.exitCode = reporter.exitCode
+```
+
+`execute` can call any async workflow; no agent framework is required. Catching an
+SDK error is normal recovery behavior. Assertions decide whether the resulting
+output meets your application's needs.
+
+## Firecrawl scenarios
+
+The adapter matches `POST https://api.firecrawl.dev/v2/scrape`. Query strings do not
+change endpoint matching. Requests to other endpoints on that protected origin
+are rejected.
+
+| Scenario              | Direct API                                | Injected behavior                                          |
+| --------------------- | ----------------------------------------- | ---------------------------------------------------------- |
+| `rate-limit`          | `firecrawl.scrape.rateLimit()`            | HTTP 429 with a Firecrawl error envelope and `Retry-After` |
+| `server-error`        | `firecrawl.scrape.serverError()`          | HTTP 500 with a Firecrawl error envelope                   |
+| `bad-gateway`         | Select through `sequence()` or `random()` | HTTP 502 with a Firecrawl error envelope                   |
+| `network-error`       | `firecrawl.scrape.networkError()`         | Network failure without an HTTP response                   |
+| `malformed-response`  | `firecrawl.scrape.malformedResponse()`    | HTTP 200 with invalid JSON                                 |
+| `incomplete-response` | `firecrawl.scrape.incompleteResponse()`   | HTTP 200 with `success: true` but no document data         |
+| `success`             | `firecrawl.scrape.success()`              | HTTP 200 with a local markdown fixture                     |
+
+HTTP error envelopes follow [Firecrawl's error documentation](https://docs.firecrawl.dev/api-reference/errors).
+Network, malformed, and incomplete responses are synthetic wire faults verified
+against the SDK; they are not advertised as Firecrawl API error codes.
+
+`rateLimit({ retryAfterSeconds: 3 })` changes the retry header; the default is one
+second. The installed Firecrawl SDK, version 4.57.0, surfaces 429 and 500 as
+`SdkError` and automatically retries 502. Its `maxRetries` setting includes the
+initial attempt: `1` makes one attempt, while `0` makes no request.
+
+Network and malformed responses also reach this SDK as `SdkError`. An incomplete
+success response resolves to an empty object, so output assertions matter even
+when the SDK does not throw. FaultKit preserves these SDK behaviors.
+
+### Explicit sequences
+
+Configure the provider's `scrape` property with a sequence:
+
+```ts
+firecrawl({
+  scrape: firecrawl.scrape.sequence(["rate-limit", "server-error", "success"], {
+    successFixture: { markdown: "# Recovered page" },
+  }),
+})
+```
+
+All six fault IDs in the table and `success` are valid steps. Each matching HTTP
+request consumes a step, including requests generated by SDK retries. Counters
+restart at one for each run, including when you reuse a provider configuration.
+
+Exhaustion rejects the run with `HttpInterceptionError` code
+`MOCK_RESPONSE_FAILED`, whose cause is `SequenceExhaustedError`. Steps do not repeat
+and requests cannot escape to the live provider after exhaustion.
+
+### Seeded random faults
+
+```ts
+firecrawl({
+  scrape: firecrawl.scrape.random({
+    seed: 42,
+    failureRate: 0.5,
+    errors: ["rate-limit", "server-error"],
+    maxCalls: 20,
+    successFixture: { markdown: "# Local page" },
+  }),
+})
+```
+
+`failureRate` is a probability from zero to one. It defaults to `1`; the default
+eligible set contains all six catalog faults. `maxCalls` defaults to `20`.
+Omitting `seed` generates an unsigned 32-bit seed recorded in the report.
+Duplicate error IDs are treated as one selection; empty or unknown selections
+are rejected before execution.
+
+A non-fault outcome uses the configured success fixture or the bundled Example
+Domain fixture. It never makes a live scrape. To replay fault selection, keep the
+seed, eligible error order, failure rate, fixtures, and matching request sequence
+unchanged. Adding errors to a catalog can change its seeded selections. Concurrent
+request ordering and nondeterministic agent/model decisions can change the
+workflow's path; a seed reproduces fault choices for the same observed requests.
+
+### Fixtures
+
+`success()`, `sequence()`, and `random()` accept markdown fixture data. `sequence()`
+and `random()` use the `successFixture` option. A fixture can be an object or a
+local JSON file path, resolved from the process working directory:
+
+```json
+{
+  "markdown": "# Local page",
+  "metadata": {
+    "title": "Local page",
+    "description": "An offline test fixture",
+    "sourceURL": "https://example.com",
+    "statusCode": 200
+  }
+}
+```
+
+Only `markdown` is required. The file contains the document data, without the
+`success`/`data` response envelope. Fixtures are validated and snapshotted when
+configured; changing the source object or file later does not change a run.
+
+## Assertions and results
+
+Named `assertions` receive `execution`, `counters`, `requests`, `scenarios`,
+`coverage`, and the run's abort `signal`. A check passes by returning `true` or
+completing without throwing, including ordinary Node assertion functions. A false
+return, throw, or rejection fails it. Checks run sequentially and continue after
+individual assertion failures.
+
+`execution.status` is `returned`, `threw`, or `pending`. Narrow it before accessing
+`value` or `error`. Original values and errors retain their identity. Unexpected
+workflow exceptions fail the run. Set `expectExecution: "threw"` to verify an
+expected exception, and add assertions for its application-specific properties.
+An explicit `expectExecution: "returned"` verifies completion alone.
+
+| Overall status | Meaning                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| `passed`       | Explicit verification succeeded, required faults were injected, and execution stayed within its limits |
+| `failed`       | An assertion, execution expectation, injection requirement, deadline, or request budget failed         |
+| `unverified`   | The workflow returned, but no assertions or explicit execution expectation verified it                 |
+
+`requiredFaults` optionally requires catalog faults for configured provider
+operations. Add `number` to require injection at a particular operation request
+position. A missing required fault fails even if output checks pass; fulfilled
+requirements alone do not prove workflow correctness.
+
+## Reports and coverage
+
+`new Reporter(report).text()` produces console-ready text. `.json()` produces
+formatted JSON. Both leave output and process state to the caller. Assign
+`reporter.exitCode` to `process.exitCode` for CI: passed is `0`, failed is `1`, and
+unverified is `2`.
+
+Reports include the run name and duration, scenario settings and seeds, operation
+counters, a request timeline, assertion results, and fault/sequence coverage.
+Coverage distinguishes `exercised`, `not-reached`, `not-scheduled`, and
+`budget-exceeded`. Configuring a fault does not count as injecting it.
+
+Request `number` starts at one **per provider and operation**, counting matching
+HTTP attempts, including SDK retries and calls scraping different target URLs.
+Timeline entries follow observed arrival order; their numbers need not form one
+global sequence. `fault` identifies a selected catalog fault. `injected: true`
+confirms that the interceptor accepted its response before cancellation; it also
+applies to successful fixtures. Network faults record `transport: "network-error"`
+and omit an HTTP status. Malformed and incomplete responses can have status 200.
+
+`startedAtMs` is relative to the run start. Request `durationMs` measures response
+creation, rather than the whole SDK call; the report's `durationMs` includes run
+setup, workflow execution, and assertion evaluation.
+
+Recorded HTTP events exclude URLs, queries, headers, cookies, and bodies. The
+workflow's own returned values and original errors may contain application data.
+JSON formatting summarizes thrown errors as name/message, omitting SDK request
+objects and stacks; returned values are serialized as supplied. Error messages
+can still contain application data. Circular or non-JSON return values have
+ordinary `JSON.stringify` limitations.
+
+## Execution limits and isolation
+
+Each operation has a default 20-call budget. A random scenario can set its own
+`maxCalls`; a run-level `maxCalls` caps every operation. When both are explicit,
+the lower limit wins. The over-budget attempt is counted and recorded as
+`MAX_CALLS_EXCEEDED`, but receives no scenario response. The signal is aborted and
+the report fails even if the workflow catches the error.
+
+`timeoutMs` defaults to 30,000 and includes assertion work. The callback receives
+`{ signal }`; pass it to cancellable workflow operations. Timeout returns a failed
+snapshot with `EXECUTION_TIMEOUT`. `execution.status: "pending"` means the callback
+had not settled when that snapshot was taken. Assertions can likewise be pending
+or not evaluated at the deadline.
+
+The interceptor stays installed until cancelled callback/assertion work and
+pending mock responses settle. Later protected requests are blocked during that
+cleanup. Run intercepted workflows sequentially; overlapping sessions are rejected.
+Await all spawned work. In-process deadlines cannot forcibly terminate JavaScript
+that never yields, detached tasks, or work that ignores cancellation.
+
+Verified transport coverage is Node's native `fetch` and `node:https`, including
+the installed Firecrawl SDK's HTTP client. Browser execution, raw sockets,
+subprocesses, streaming faults, and previously captured transports are outside
+the supported boundary. Requests to unrelated origins remain live. SDK API-origin
+overrides must match the configured protected origin; the Firecrawl adapter uses
+the SDK's default `https://api.firecrawl.dev` origin.
+
+Configuration errors, unmatched protected requests, and broken/exhausted mocks
+reject `faultkit.run()`; they are distinct from SDK failures captured in an
+execution report. The supported runtime is Node.js 26.13.1 or newer, with ESM and
+CommonJS build outputs. Compatibility is tested with Firecrawl 4.57.0 and MSW 3.0.8.
+
+## Roadmap
+
+Firecrawl `scrape`, explicit sequences, seeded random faults, assertions, and
+coverage are implemented. Future work includes Resend, OpenAI, Anthropic,
+Convex/Supabase, GitHub, Notion, and Stripe adapters; bounded systematic coverage;
+and stronger worker/process isolation. These adapters and `exhaustive()` are not
+part of the current API.
+
+## Development
+
+Node.js is pinned in `.nvmrc`, and pnpm is pinned in `package.json`. After the
+installation steps above:
 
 | Command               | Purpose                                               |
 | --------------------- | ----------------------------------------------------- |
+| `pnpm demo:firecrawl` | Build and run the offline Firecrawl demonstration     |
 | `pnpm build`          | Build all libraries with tsup through Turborepo       |
 | `pnpm dev`            | Watch and rebuild all libraries                       |
 | `pnpm typecheck`      | Check library and integration test types              |
@@ -36,4 +288,9 @@ Node.js is pinned in `.nvmrc`, and pnpm is pinned in `package.json`.
 | `pnpm check:packages` | Validate package exports and contents after building  |
 | `pnpm test`           | Run source tests without building                     |
 
-CI runs source tests before building, then validates the publishable packages.
+CI runs a frozen install, Biome, type checks, source tests, builds, and strict
+publint checks on pull requests and pushes to main. Package tests live beside
+their libraries in `tests/`; root tests cover SDK integration. To contribute, add
+behavior tests at the relevant boundary and run these checks before submitting a
+pull request. Runtime dependencies stay independent of provider SDKs and agent
+frameworks.

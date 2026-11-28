@@ -1,6 +1,11 @@
 import dns from "node:dns"
 import { setImmediate as nextTurn } from "node:timers/promises"
-import { faultkit, RequestLimitError, type RunReport } from "@faultkit/core"
+import {
+  faultkit,
+  Reporter,
+  RequestLimitError,
+  type RunReport,
+} from "@faultkit/core"
 import { firecrawl } from "@faultkit/providers"
 import { Firecrawl, SdkError } from "firecrawl"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -136,6 +141,17 @@ describe("Firecrawl integration", () => {
               { fault: "rate-limit", status: "not-scheduled", numbers: [] },
               { fault: "server-error", status: "not-scheduled", numbers: [] },
               { fault: "bad-gateway", status: "exercised", numbers: [1] },
+              { fault: "network-error", status: "not-scheduled", numbers: [] },
+              {
+                fault: "malformed-response",
+                status: "not-scheduled",
+                numbers: [],
+              },
+              {
+                fault: "incomplete-response",
+                status: "not-scheduled",
+                numbers: [],
+              },
             ],
             steps: [
               { number: 1, outcome: "bad-gateway", status: "exercised" },
@@ -158,6 +174,136 @@ describe("Firecrawl integration", () => {
     ])
 
     expect(dns.lookup).not.toHaveBeenCalled()
+  })
+
+  it("recovers from network, malformed, and incomplete responses through the real SDK", async () => {
+    const outcomes: unknown[] = []
+    const originalFetch = globalThis.fetch
+
+    async function agent() {
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        try {
+          const page = await client.scrape("https://example.com")
+          outcomes.push(page)
+
+          if (page.markdown) return page
+        } catch (error) {
+          if (!(error instanceof SdkError)) throw error
+          outcomes.push(error)
+        }
+      }
+
+      throw new Error("No usable page was returned.")
+    }
+
+    const report = await faultkit.run({
+      providers: [
+        firecrawl({
+          scrape: firecrawl.scrape.sequence(
+            [
+              "network-error",
+              "malformed-response",
+              "incomplete-response",
+              "success",
+            ],
+            { successFixture: { markdown: "# Recovered" } },
+          ),
+        }),
+      ],
+      execute: () => agent(),
+      requiredFaults: [
+        "network-error",
+        "malformed-response",
+        "incomplete-response",
+      ].map((fault) => ({
+        provider: "firecrawl",
+        operation: "scrape",
+        fault,
+      })),
+      assertions: {
+        "returns usable content": ({ execution }) =>
+          execution.status === "returned" &&
+          execution.value.markdown === "# Recovered",
+      },
+    })
+
+    expect(report.status).toBe("passed")
+    expect(outcomes[0]).toBeInstanceOf(SdkError)
+    expect(outcomes[0]).toMatchObject({ status: undefined })
+    expect(outcomes[1]).toBeInstanceOf(SdkError)
+    expect(outcomes[1]).toMatchObject({ status: 200 })
+    expect(outcomes[2]).toEqual({})
+    expect(outcomes[3]).toEqual({ markdown: "# Recovered" })
+    expect(
+      report.requests.map(
+        ({ number, outcome, transport, status, injected }) => ({
+          number,
+          outcome,
+          transport,
+          status,
+          injected,
+        }),
+      ),
+    ).toEqual([
+      {
+        number: 1,
+        outcome: "network-error",
+        transport: "network-error",
+        status: undefined,
+        injected: true,
+      },
+      {
+        number: 2,
+        outcome: "malformed-response",
+        transport: undefined,
+        status: 200,
+        injected: true,
+      },
+      {
+        number: 3,
+        outcome: "incomplete-response",
+        transport: undefined,
+        status: 200,
+        injected: true,
+      },
+      {
+        number: 4,
+        outcome: "success",
+        transport: undefined,
+        status: 200,
+        injected: true,
+      },
+    ])
+    expect(report.requests[0]).not.toHaveProperty("status")
+    expect(
+      report.coverage.requirements.every(
+        ({ status }) => status === "exercised",
+      ),
+    ).toBe(true)
+    expect(new Reporter(report).text()).toContain(
+      "network-error → network-error (injected",
+    )
+    expect(globalThis.fetch).toBe(originalFetch)
+    expect(dns.lookup).not.toHaveBeenCalled()
+  })
+
+  it("shows that a resolved incomplete SDK result can still fail an output assertion", async () => {
+    const report = await faultkit.run({
+      providers: [firecrawl({ scrape: firecrawl.scrape.incompleteResponse() })],
+      execute: () => client.scrape("https://example.com"),
+      assertions: {
+        "returns markdown": ({ execution }) =>
+          execution.status === "returned" &&
+          typeof execution.value.markdown === "string",
+      },
+    })
+
+    expect(report).toMatchObject({
+      status: "failed",
+      execution: { status: "returned", value: {} },
+      assertions: [{ name: "returns markdown", status: "failed" }],
+      requests: [{ fault: "incomplete-response", status: 200, injected: true }],
+    })
   })
 
   it("reuses a provider configuration across requests and executions", async () => {

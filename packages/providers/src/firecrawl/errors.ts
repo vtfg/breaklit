@@ -24,6 +24,21 @@ export const scrapeErrors = {
     category: "server",
     retryable: true,
   },
+  // Synthetic wire faults, verified against the SDK rather than API error codes.
+  "network-error": {
+    category: "network",
+    retryable: true,
+  },
+  "malformed-response": {
+    status: 200,
+    category: "response",
+    retryable: false,
+  },
+  "incomplete-response": {
+    status: 200,
+    category: "response",
+    retryable: false,
+  },
 } as const
 
 export type FirecrawlScrapeError = keyof typeof scrapeErrors
@@ -43,7 +58,20 @@ export class FirecrawlErrorScenario implements Scenario {
   }
 
   response(): Response {
-    const error = scrapeErrors[this.id]
+    const id = this.id
+
+    if (id === "network-error") return Response.error()
+
+    if (id === "malformed-response") {
+      return new Response('{"success":', {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    }
+
+    if (id === "incomplete-response") return Response.json({ success: true })
+
+    const error = scrapeErrors[id]
 
     return Response.json(
       { success: false, error: error.message },

@@ -28,6 +28,29 @@ function forbidNetwork() {
 }
 
 describe("HTTP interception", () => {
+  it("injects a fetch network failure without treating the configured mock as broken", async () => {
+    const network = forbidNetwork()
+    const onResponse = vi.fn()
+
+    await expect(
+      withHttpInterception(
+        {
+          protectedOrigins: [apiOrigin],
+          mocks: [
+            { ...mockEndpoint(), respond: () => Response.error(), onResponse },
+          ],
+        },
+        async () => {
+          await expect(fetch(endpoint, { method: "POST" })).rejects.toThrow()
+          return "handled"
+        },
+      ),
+    ).resolves.toBe("handled")
+
+    expect(onResponse).toHaveBeenCalledExactlyOnceWith(expect.any(Request))
+    expect(network).not.toHaveBeenCalled()
+  })
+
   it("matches requests with query strings and preserves mock headers", async () => {
     const network = forbidNetwork()
     const onResponse = vi.fn()

@@ -51,6 +51,7 @@ export interface RequestEvent {
   scenario: string
   outcome?: string
   fault?: string
+  transport?: "network-error"
   injected?: boolean
   seed?: number
   error?: "MAX_CALLS_EXCEEDED"

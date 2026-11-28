@@ -9,6 +9,7 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
+    "demo:firecrawl": "pnpm build && node examples/firecrawl.ts",
     "typecheck": "turbo run typecheck && tsc --project tests",
     "lint": "biome lint .",
     "format": "biome format --write .",
