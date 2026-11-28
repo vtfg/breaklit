@@ -1,0 +1,22 @@
+# Changelog
+
+## 0.1.0 — Unreleased
+
+First release candidate for the Firecrawl scrape testing workflow.
+
+- Run arbitrary asynchronous workflows with typed results and original errors.
+- Inject rate limits, server errors, network failures, malformed JSON, and
+  incomplete success responses through the real Firecrawl SDK.
+- Configure explicit fault/success sequences and seeded random scenarios with
+  local markdown fixtures.
+- Observe requests and SDK retries with independent operation counters, request
+  timelines, confirmed injections, and fault/sequence coverage.
+- Verify application outcomes with named assertions and required fault targets.
+- Bound execution with matching-call budgets, deadlines, cancellation signals,
+  and protected-origin guards.
+- Format console and JSON reports and expose explicit CI exit codes.
+- Provide ESM/CommonJS packages and declarations for Node.js 26.13.1 or newer.
+
+Compatibility is verified with Firecrawl 4.57.0 and MSW 3.0.8. See the
+[usage guide](README.md) for scenario configuration, replay requirements, data
+handling, and transport/cancellation boundaries.

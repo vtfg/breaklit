@@ -286,6 +286,7 @@ installation steps above:
 | `pnpm format`         | Format supported files with Biome                     |
 | `pnpm check`          | Check formatting, lint rules, and import organization |
 | `pnpm check:packages` | Validate package exports and contents after building  |
+| `pnpm pack:release`   | Build, validate, and pack all three release libraries |
 | `pnpm test`           | Run source tests without building                     |
 
 CI runs a frozen install, Biome, type checks, source tests, builds, and strict
@@ -294,3 +295,16 @@ their libraries in `tests/`; root tests cover SDK integration. To contribute, ad
 behavior tests at the relevant boundary and run these checks before submitting a
 pull request. Runtime dependencies stay independent of provider SDKs and agent
 frameworks.
+
+## Release preparation
+
+`pnpm pack:release` writes the `0.1.0` tarballs to `artifacts/` after building and
+validating them. The core, HTTP, and providers packages use the same version;
+install their matching tarballs together when testing a release candidate outside
+this checkout. This command prepares local artifacts without publishing them.
+
+Release notes are maintained in [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE).

@@ -1,6 +1,6 @@
 {
   "name": "@faultkit/providers",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Provider-specific fault scenarios and success fixtures for FaultKit.",
   "type": "module",
   "sideEffects": false,
@@ -62,5 +62,6 @@
         }
       }
     }
-  }
+  },
+  "license": "MIT"
 }

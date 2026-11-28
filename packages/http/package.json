@@ -1,6 +1,6 @@
 {
   "name": "@faultkit/http",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "HTTP interception and protected-origin guards for FaultKit.",
   "type": "module",
   "sideEffects": false,
@@ -62,5 +62,6 @@
         }
       }
     }
-  }
+  },
+  "license": "MIT"
 }
