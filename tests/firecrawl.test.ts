@@ -83,7 +83,7 @@ describe("Firecrawl integration", () => {
     })
   })
 
-  it("observes SDK-generated retries before a successful fixture", async () => {
+  it("consumes sequence steps for SDK-generated retries", async () => {
     const retryingClient = new Firecrawl({
       apiKey: "api-key-goes-here",
       apiUrl: "https://api.firecrawl.dev",
@@ -91,22 +91,14 @@ describe("Firecrawl integration", () => {
       backoffFactor: 0,
     })
 
-    const response = vi
-      .fn(() =>
-        Response.json({
-          success: true,
-          data: { markdown: "# Local fixture" },
-        }),
-      )
-      .mockImplementationOnce(() =>
-        Response.json(
-          { success: false, error: "Bad Gateway" },
-          { status: 502 },
-        ),
-      )
-
     const report = await faultkit.run({
-      providers: [firecrawl({ scrape: { id: "retry-fixture", response } })],
+      providers: [
+        firecrawl({
+          scrape: firecrawl.scrape.sequence(["bad-gateway", "success"], {
+            successFixture: { markdown: "# Local fixture" },
+          }),
+        }),
+      ],
       execute: () => retryingClient.scrape("https://example.com"),
     })
 
@@ -119,13 +111,14 @@ describe("Firecrawl integration", () => {
     })
 
     expect(
-      report.requests.map(({ requestNumber, status }) => ({
+      report.requests.map(({ requestNumber, outcome, status }) => ({
         requestNumber,
+        outcome,
         status,
       })),
     ).toEqual([
-      { requestNumber: 1, status: 502 },
-      { requestNumber: 2, status: 200 },
+      { requestNumber: 1, outcome: "bad-gateway", status: 502 },
+      { requestNumber: 2, outcome: "success", status: 200 },
     ])
 
     expect(dns.lookup).not.toHaveBeenCalled()
@@ -191,6 +184,113 @@ describe("Firecrawl integration", () => {
     expect(dns.lookup).not.toHaveBeenCalled()
   })
 
+  it("recovers through the configured outcomes and resets a reused sequence per run", async () => {
+    const provider = firecrawl({
+      scrape: firecrawl.scrape.sequence(
+        ["rate-limit", "server-error", "success"],
+        {
+          successFixture: {
+            markdown: "# Recovered",
+            metadata: { title: "Local fixture" },
+          },
+        },
+      ),
+    })
+
+    for (let run = 0; run < 2; run += 1) {
+      const failures: unknown[] = []
+
+      async function agent() {
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          try {
+            return await client.scrape("https://example.com")
+          } catch (error) {
+            if (!(error instanceof SdkError) || attempt === 2) throw error
+            failures.push(error)
+          }
+        }
+
+        throw new Error("Retry budget exhausted.")
+      }
+
+      const report = await faultkit.run({
+        providers: [provider],
+        execute: () => agent(),
+      })
+
+      expect(report).toMatchObject({
+        status: "unverified",
+        execution: {
+          status: "returned",
+          value: {
+            markdown: "# Recovered",
+            metadata: { title: "Local fixture" },
+          },
+        },
+        counters: [{ provider: "firecrawl", operation: "scrape", count: 3 }],
+      })
+      expect(failures).toEqual([
+        expect.objectContaining({
+          status: 429,
+          message: "Rate limit exceeded",
+        }),
+        expect.objectContaining({
+          status: 500,
+          message: "Internal Server Error",
+        }),
+      ])
+      expect(
+        report.requests.map(({ scenario, outcome, requestNumber, status }) => ({
+          scenario,
+          outcome,
+          requestNumber,
+          status,
+        })),
+      ).toEqual([
+        {
+          scenario: "sequence",
+          outcome: "rate-limit",
+          requestNumber: 1,
+          status: 429,
+        },
+        {
+          scenario: "sequence",
+          outcome: "server-error",
+          requestNumber: 2,
+          status: 500,
+        },
+        {
+          scenario: "sequence",
+          outcome: "success",
+          requestNumber: 3,
+          status: 200,
+        },
+      ])
+    }
+
+    expect(dns.lookup).not.toHaveBeenCalled()
+  })
+
+  it("returns the bundled success fixture through the SDK", async () => {
+    const report = await faultkit.run({
+      providers: [firecrawl({ scrape: firecrawl.scrape.success() })],
+      execute: () => client.scrape("https://example.com"),
+    })
+
+    expect(report).toMatchObject({
+      status: "unverified",
+      execution: {
+        status: "returned",
+        value: {
+          markdown: expect.stringContaining("# Example Domain"),
+          metadata: { sourceURL: "https://example.com", statusCode: 200 },
+        },
+      },
+      counters: [{ provider: "firecrawl", operation: "scrape", count: 1 }],
+    })
+    expect(dns.lookup).not.toHaveBeenCalled()
+  })
+
   it("rejects unmatched provider traffic even when the workflow catches it", async () => {
     await expect(
       faultkit.run({
@@ -231,17 +331,39 @@ describe("Firecrawl integration", () => {
     expect(globalThis.fetch).toBe(originalFetch)
   })
 
-  it("runs the example against source without build artifacts", async () => {
+  it("runs the sequence example through SDK retries against source", async () => {
     vi.stubEnv("FIRECRAWL_API_URL", undefined)
     const log = vi.spyOn(console, "log").mockImplementation(() => {})
 
     await import("../examples/firecrawl")
 
+    expect(log).toHaveBeenCalledWith("# Recovered page")
+
     expect(log).toHaveBeenCalledWith(
       expect.objectContaining({
-        status: "failed",
-        execution: { status: "threw", error: expect.any(SdkError) },
-        counters: [{ provider: "firecrawl", operation: "scrape", count: 1 }],
+        status: "unverified",
+        execution: { status: "returned", value: undefined },
+        counters: [{ provider: "firecrawl", operation: "scrape", count: 3 }],
+        requests: [
+          expect.objectContaining({
+            scenario: "sequence",
+            outcome: "bad-gateway",
+            requestNumber: 1,
+            status: 502,
+          }),
+          expect.objectContaining({
+            scenario: "sequence",
+            outcome: "bad-gateway",
+            requestNumber: 2,
+            status: 502,
+          }),
+          expect.objectContaining({
+            scenario: "sequence",
+            outcome: "success",
+            requestNumber: 3,
+            status: 200,
+          }),
+        ],
       }),
     )
 

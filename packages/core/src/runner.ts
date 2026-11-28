@@ -33,7 +33,14 @@ async function run<T>({
           requests.push(event)
 
           try {
-            const response = scenario.response()
+            let selected = scenario
+
+            if ("step" in selected) {
+              selected = selected.step(event.requestNumber)
+              event.outcome = selected.id
+            }
+
+            const response = selected.response()
             event.status = response.status
 
             return response

@@ -1,13 +1,17 @@
+import type { SequenceScenario } from "./sequence"
+
 export interface Scenario {
   id: string
   response(): Response
 }
 
+export type ScenarioDefinition = Scenario | SequenceScenario
+
 export interface ProviderOperation {
   name: string
   method: string
   path: string
-  scenario: Scenario
+  scenario: ScenarioDefinition
 }
 
 export interface ProviderDefinition {
@@ -33,6 +37,7 @@ export interface RequestEvent {
   requestNumber: number
   method: string
   scenario: string
+  outcome?: string
   status?: number
   startedAtMs: number
   durationMs: number

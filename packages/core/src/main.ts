@@ -1,4 +1,5 @@
 export { faultkit } from "./runner"
+export { SequenceExhaustedError, SequenceScenario } from "./sequence"
 export type {
   ProviderDefinition,
   ProviderOperation,
@@ -8,4 +9,5 @@ export type {
   RunOptions,
   RunReport,
   Scenario,
+  ScenarioDefinition,
 } from "./types"

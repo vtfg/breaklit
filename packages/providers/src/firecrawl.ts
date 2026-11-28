@@ -1,35 +1,32 @@
-import type { ProviderDefinition, Scenario } from "@faultkit/core"
+import {
+  type ProviderDefinition,
+  type Scenario,
+  type ScenarioDefinition,
+  SequenceScenario,
+} from "@faultkit/core"
 
-export interface RateLimitOptions {
-  retryAfterSeconds?: number
-}
+import {
+  FirecrawlErrorScenario,
+  type FirecrawlScrapeError,
+  type RateLimitOptions,
+  scrapeErrors,
+} from "./firecrawl/errors"
+import {
+  type FirecrawlScrapeFixture,
+  FirecrawlSuccessScenario,
+} from "./firecrawl/fixtures"
+
+export type { FirecrawlScrapeError, RateLimitOptions } from "./firecrawl/errors"
+export type { FirecrawlScrapeFixture } from "./firecrawl/fixtures"
 
 export interface FirecrawlOptions {
-  scrape: Scenario
+  scrape: ScenarioDefinition
 }
 
-/** https://docs.firecrawl.dev/api-reference/errors — HTTP 429 and Retry-After. */
-class FirecrawlRateLimitScenario implements Scenario {
-  readonly id = "rate-limit"
-  private readonly retryAfterSeconds: number
+export type FirecrawlScrapeOutcome = FirecrawlScrapeError | "success"
 
-  constructor({ retryAfterSeconds = 1 }: RateLimitOptions = {}) {
-    if (!Number.isSafeInteger(retryAfterSeconds) || retryAfterSeconds < 0) {
-      throw new TypeError("retryAfterSeconds must be a nonnegative integer.")
-    }
-
-    this.retryAfterSeconds = retryAfterSeconds
-  }
-
-  response(): Response {
-    return Response.json(
-      { success: false, error: "Rate limit exceeded" },
-      {
-        status: 429,
-        headers: { "Retry-After": String(this.retryAfterSeconds) },
-      },
-    )
-  }
+export interface FirecrawlSequenceOptions {
+  successFixture?: FirecrawlScrapeFixture
 }
 
 export function firecrawl({ scrape }: FirecrawlOptions): ProviderDefinition {
@@ -44,6 +41,33 @@ export function firecrawl({ scrape }: FirecrawlOptions): ProviderDefinition {
 
 firecrawl.scrape = {
   rateLimit(options: RateLimitOptions = {}): Scenario {
-    return new FirecrawlRateLimitScenario(options)
+    return new FirecrawlErrorScenario("rate-limit", options)
+  },
+
+  serverError(): Scenario {
+    return new FirecrawlErrorScenario("server-error")
+  },
+
+  success(fixture?: FirecrawlScrapeFixture): Scenario {
+    return new FirecrawlSuccessScenario(fixture)
+  },
+
+  sequence(
+    steps: readonly FirecrawlScrapeOutcome[],
+    { successFixture }: FirecrawlSequenceOptions = {},
+  ): SequenceScenario {
+    return new SequenceScenario(
+      steps.map((step) => {
+        if (step === "success") {
+          return new FirecrawlSuccessScenario(successFixture)
+        }
+
+        if (!Object.hasOwn(scrapeErrors, step)) {
+          throw new TypeError(`Unknown Firecrawl scrape outcome: ${step}`)
+        }
+
+        return new FirecrawlErrorScenario(step)
+      }),
+    )
   },
 }

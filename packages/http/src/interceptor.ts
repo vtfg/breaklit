@@ -16,11 +16,15 @@ export interface HttpInterceptionOptions {
 export class HttpInterceptionError extends Error {
   override readonly name = "HttpInterceptionError"
 
-  constructor(readonly code: "UNMATCHED_REQUEST" | "MOCK_RESPONSE_FAILED") {
+  constructor(
+    readonly code: "UNMATCHED_REQUEST" | "MOCK_RESPONSE_FAILED",
+    options?: ErrorOptions,
+  ) {
     super(
       code === "UNMATCHED_REQUEST"
         ? "A request to a protected origin has no matching mock."
         : "A mock failed to produce a valid Response.",
+      options,
     )
   }
 }
@@ -113,8 +117,10 @@ export async function withHttpInterception<T>(
           throw new TypeError("Invalid mock response.")
         }
         return response
-      } catch {
-        failure ??= new HttpInterceptionError("MOCK_RESPONSE_FAILED")
+      } catch (error) {
+        failure ??= new HttpInterceptionError("MOCK_RESPONSE_FAILED", {
+          cause: error,
+        })
         return Response.error()
       }
     }),
