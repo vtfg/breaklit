@@ -34,7 +34,7 @@ export interface RequestCounter {
 export interface RequestEvent {
   provider: string
   operation: string
-  requestNumber: number
+  number: number
   method: string
   scenario: string
   outcome?: string

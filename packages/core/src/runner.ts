@@ -23,7 +23,7 @@ async function run<T>({
           const event: RequestEvent = {
             provider,
             operation,
-            requestNumber: counters.increment(provider, operation),
+            number: counters.increment(provider, operation),
             method: method.toUpperCase(),
             scenario: scenario.id,
             startedAtMs: requestStartedAt - startedAt,
@@ -36,7 +36,7 @@ async function run<T>({
             let selected = scenario
 
             if ("step" in selected) {
-              selected = selected.step(event.requestNumber)
+              selected = selected.step(event.number)
               event.outcome = selected.id
             }
 

@@ -31,10 +31,10 @@ describe("Scenario sequences", () => {
 
   it.each([0, -1, 0.5, Number.NaN, Number.POSITIVE_INFINITY])(
     "rejects an invalid request number: %s",
-    (requestNumber) => {
+    (number) => {
       const sequence = new SequenceScenario([failure])
 
-      expect(() => sequence.step(requestNumber)).toThrow(TypeError)
+      expect(() => sequence.step(number)).toThrow(TypeError)
     },
   )
 
@@ -74,27 +74,27 @@ describe("Scenario sequences", () => {
     ])
 
     expect(
-      report.requests.map(({ operation, requestNumber, outcome, status }) => ({
+      report.requests.map(({ operation, number, outcome, status }) => ({
         operation,
-        requestNumber,
+        number,
         outcome,
         status,
       })),
     ).toEqual([
       {
         operation: "read",
-        requestNumber: 1,
+        number: 1,
         outcome: "unavailable",
         status: 503,
       },
       {
         operation: "write",
-        requestNumber: 1,
+        number: 1,
         outcome: "unavailable",
         status: 503,
       },
-      { operation: "read", requestNumber: 2, outcome: "success", status: 200 },
-      { operation: "write", requestNumber: 2, outcome: "success", status: 200 },
+      { operation: "read", number: 2, outcome: "success", status: 200 },
+      { operation: "write", number: 2, outcome: "success", status: 200 },
     ])
 
     expect(dns.lookup).not.toHaveBeenCalled()
@@ -132,7 +132,7 @@ describe("Scenario sequences", () => {
       code: "MOCK_RESPONSE_FAILED",
       cause: {
         code: "SEQUENCE_EXHAUSTED",
-        requestNumber: 2,
+        number: 2,
         length: 1,
       },
     })

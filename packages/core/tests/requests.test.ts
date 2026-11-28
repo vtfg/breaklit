@@ -62,20 +62,20 @@ it("reports independent operation counts and response events without request dat
 
   expect(report.requests).toEqual(
     [
-      { provider: "first", operation: "read", requestNumber: 1, method: "GET" },
+      { provider: "first", operation: "read", number: 1, method: "GET" },
       {
         provider: "second",
         operation: "read",
-        requestNumber: 1,
+        number: 1,
         method: "GET",
       },
       {
         provider: "first",
         operation: "write",
-        requestNumber: 1,
+        number: 1,
         method: "POST",
       },
-      { provider: "first", operation: "read", requestNumber: 2, method: "GET" },
+      { provider: "first", operation: "read", number: 2, method: "GET" },
     ].map((event) => ({
       ...event,
       scenario: "success-fixture",

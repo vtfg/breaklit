@@ -5,11 +5,11 @@ export class SequenceExhaustedError extends Error {
   readonly code = "SEQUENCE_EXHAUSTED"
 
   constructor(
-    readonly requestNumber: number,
+    readonly number: number,
     readonly length: number,
   ) {
     super(
-      `Scenario sequence exhausted at request ${requestNumber} after ${length} steps.`,
+      `Scenario sequence exhausted at request ${number} after ${length} steps.`,
     )
   }
 }
@@ -26,15 +26,15 @@ export class SequenceScenario {
     this.steps = [...steps]
   }
 
-  step(requestNumber: number): Scenario {
-    if (!Number.isSafeInteger(requestNumber) || requestNumber < 1) {
-      throw new TypeError("requestNumber must be a positive integer.")
+  step(number: number): Scenario {
+    if (!Number.isSafeInteger(number) || number < 1) {
+      throw new TypeError("number must be a positive integer.")
     }
 
-    const scenario = this.steps[requestNumber - 1]
+    const scenario = this.steps[number - 1]
 
     if (!scenario) {
-      throw new SequenceExhaustedError(requestNumber, this.steps.length)
+      throw new SequenceExhaustedError(number, this.steps.length)
     }
 
     return scenario

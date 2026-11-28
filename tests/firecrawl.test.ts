@@ -43,7 +43,7 @@ describe("Firecrawl integration", () => {
       {
         provider: "firecrawl",
         operation: "scrape",
-        requestNumber: 1,
+        number: 1,
         method: "POST",
         scenario: "rate-limit",
         status: 429,
@@ -111,14 +111,14 @@ describe("Firecrawl integration", () => {
     })
 
     expect(
-      report.requests.map(({ requestNumber, outcome, status }) => ({
-        requestNumber,
+      report.requests.map(({ number, outcome, status }) => ({
+        number,
         outcome,
         status,
       })),
     ).toEqual([
-      { requestNumber: 1, outcome: "bad-gateway", status: 502 },
-      { requestNumber: 2, outcome: "success", status: 200 },
+      { number: 1, outcome: "bad-gateway", status: 502 },
+      { number: 2, outcome: "success", status: 200 },
     ])
 
     expect(dns.lookup).not.toHaveBeenCalled()
@@ -147,9 +147,7 @@ describe("Firecrawl integration", () => {
         counters: [{ provider: "firecrawl", operation: "scrape", count: 2 }],
       })
 
-      expect(report.requests.map(({ requestNumber }) => requestNumber)).toEqual(
-        [1, 2],
-      )
+      expect(report.requests.map(({ number }) => number)).toEqual([1, 2])
     }
 
     expect(dns.lookup).not.toHaveBeenCalled()
@@ -177,9 +175,7 @@ describe("Firecrawl integration", () => {
       },
     })
 
-    expect(report.requests.map(({ requestNumber }) => requestNumber)).toEqual([
-      1, 2, 3, 4,
-    ])
+    expect(report.requests.map(({ number }) => number)).toEqual([1, 2, 3, 4])
     expect(report.requests.every(({ status }) => status === 429)).toBe(true)
     expect(dns.lookup).not.toHaveBeenCalled()
   })
@@ -240,29 +236,29 @@ describe("Firecrawl integration", () => {
         }),
       ])
       expect(
-        report.requests.map(({ scenario, outcome, requestNumber, status }) => ({
+        report.requests.map(({ scenario, outcome, number, status }) => ({
           scenario,
           outcome,
-          requestNumber,
+          number,
           status,
         })),
       ).toEqual([
         {
           scenario: "sequence",
           outcome: "rate-limit",
-          requestNumber: 1,
+          number: 1,
           status: 429,
         },
         {
           scenario: "sequence",
           outcome: "server-error",
-          requestNumber: 2,
+          number: 2,
           status: 500,
         },
         {
           scenario: "sequence",
           outcome: "success",
-          requestNumber: 3,
+          number: 3,
           status: 200,
         },
       ])
@@ -348,19 +344,19 @@ describe("Firecrawl integration", () => {
           expect.objectContaining({
             scenario: "sequence",
             outcome: "bad-gateway",
-            requestNumber: 1,
+            number: 1,
             status: 502,
           }),
           expect.objectContaining({
             scenario: "sequence",
             outcome: "bad-gateway",
-            requestNumber: 2,
+            number: 2,
             status: 502,
           }),
           expect.objectContaining({
             scenario: "sequence",
             outcome: "success",
-            requestNumber: 3,
+            number: 3,
             status: 200,
           }),
         ],
