@@ -14,6 +14,16 @@ async function agent(maxAttempts: number) {
   })
 }
 
+async function retryingAgent(signal: AbortSignal) {
+  for (;;) {
+    try {
+      return await agent(1)
+    } catch {
+      signal.throwIfAborted()
+    }
+  }
+}
+
 const providers = [
   firecrawl({
     scrape: firecrawl.scrape.random({
@@ -29,6 +39,7 @@ const providers = [
 for (const { name, maxAttempts } of [
   { name: "Firecrawl without retries", maxAttempts: 1 },
   { name: "Firecrawl with bounded retries", maxAttempts: 3 },
+  { name: "Firecrawl replay with seed 42", maxAttempts: 3 },
 ]) {
   const report = await faultkit.run({
     name,
@@ -47,3 +58,12 @@ for (const { name, maxAttempts } of [
 
   console.dir(report, { depth: null, colors: true })
 }
+
+const budgetReport = await faultkit.run({
+  name: "Firecrawl with an unbounded retry policy",
+  execute: ({ signal }) => retryingAgent(signal),
+  providers: [firecrawl({ scrape: firecrawl.scrape.rateLimit() })],
+  maxCalls: 3,
+})
+
+console.dir(budgetReport, { depth: null, colors: true })

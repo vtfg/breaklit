@@ -1,6 +1,6 @@
 import dns from "node:dns"
 import { setImmediate as nextTurn } from "node:timers/promises"
-import { faultkit, type RunReport } from "@faultkit/core"
+import { faultkit, RequestLimitError, type RunReport } from "@faultkit/core"
 import { firecrawl } from "@faultkit/providers"
 import { Firecrawl, SdkError } from "firecrawl"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -547,13 +547,19 @@ describe("Firecrawl integration", () => {
     expect(globalThis.fetch).toBe(originalFetch)
   })
 
-  it("demonstrates failed and corrected workflows under the same seeded faults", async () => {
+  it("demonstrates recovery, seed replay, and request-budget protection", async () => {
     vi.stubEnv("FIRECRAWL_API_URL", undefined)
-    const log = vi.spyOn(console, "dir").mockImplementation(() => {})
+    const originalFetch = globalThis.fetch
+    const reports: RunReport<unknown>[] = []
+    const log = vi
+      .spyOn(console, "dir")
+      .mockImplementation((report: RunReport<unknown>) => {
+        reports.push(report)
+      })
 
     await import("../examples/firecrawl")
 
-    expect(log).toHaveBeenCalledTimes(2)
+    expect(log).toHaveBeenCalledTimes(4)
 
     expect(log).toHaveBeenNthCalledWith(
       1,
@@ -636,6 +642,57 @@ describe("Firecrawl integration", () => {
       { depth: null, colors: true },
     )
 
+    const [, recovered, replayed, budget] = reports
+
+    expect(replayed).toMatchObject({
+      name: "Firecrawl replay with seed 42",
+      status: "passed",
+      execution: {
+        status: "returned",
+        value: { markdown: "# Recovered page" },
+      },
+      scenarios: recovered?.scenarios,
+      counters: recovered?.counters,
+      coverage: recovered?.coverage,
+      assertions: recovered?.assertions,
+    })
+    expect(replayed?.requests).toEqual(
+      recovered?.requests.map((request) => ({
+        ...request,
+        startedAtMs: expect.any(Number),
+        durationMs: expect.any(Number),
+      })),
+    )
+
+    expect(budget).toMatchObject({
+      name: "Firecrawl with an unbounded retry policy",
+      status: "failed",
+      execution: { status: "threw", error: expect.any(RequestLimitError) },
+      limit: {
+        code: "MAX_CALLS_EXCEEDED",
+        provider: "firecrawl",
+        operation: "scrape",
+        number: 4,
+        maxCalls: 3,
+      },
+      counters: [{ provider: "firecrawl", operation: "scrape", count: 4 }],
+      coverage: { operations: [{ status: "budget-exceeded" }] },
+    })
+    expect(budget?.requests).toEqual([
+      ...[1, 2, 3].map((number) =>
+        expect.objectContaining({
+          number,
+          fault: "rate-limit",
+          injected: true,
+          status: 429,
+        }),
+      ),
+      expect.objectContaining({ number: 4, error: "MAX_CALLS_EXCEEDED" }),
+    ])
+    expect(budget?.requests[3]).not.toHaveProperty("injected")
+    expect(budget?.requests[3]).not.toHaveProperty("status")
+    expect(budget).not.toHaveProperty("timeout")
+    expect(globalThis.fetch).toBe(originalFetch)
     expect(dns.lookup).not.toHaveBeenCalled()
   })
 })
