@@ -1,7 +1,14 @@
-import { withHttpInterception } from "@faultkit/http"
+import { HttpInterceptionError, withHttpInterception } from "@faultkit/http"
 
 import { RequestCounters } from "./counters"
-import type { RequestEvent, RunOptions, RunReport } from "./types"
+import { RequestLimitError } from "./random"
+import type {
+  RequestEvent,
+  RequestLimit,
+  RunOptions,
+  RunReport,
+  ScenarioConfiguration,
+} from "./types"
 
 async function run<T>({
   execute,
@@ -10,10 +17,26 @@ async function run<T>({
   const startedAt = performance.now()
   const counters = new RequestCounters()
   const requests: RequestEvent[] = []
+  const scenarios: ScenarioConfiguration[] = []
+  let limit: RequestLimit | undefined
+  let report: RunReport<T> | undefined
 
   const mocks = providers.flatMap(({ id: provider, origin, operations }) =>
     operations.map(({ name: operation, method, path, scenario }) => {
       counters.register(provider, operation)
+      scenarios.push({
+        provider,
+        operation,
+        scenario: scenario.id,
+        ...("seed" in scenario
+          ? {
+              seed: scenario.seed,
+              failureRate: scenario.failureRate,
+              maxCalls: scenario.maxCalls,
+              errors: [...scenario.errors],
+            }
+          : {}),
+      })
 
       return {
         method,
@@ -35,6 +58,10 @@ async function run<T>({
           try {
             let selected = scenario
 
+            if ("seed" in selected) {
+              event.seed = selected.seed
+            }
+
             if ("step" in selected) {
               selected = selected.step(event.number)
               event.outcome = selected.id
@@ -44,6 +71,19 @@ async function run<T>({
             event.status = response.status
 
             return response
+          } catch (error) {
+            if (error instanceof RequestLimitError) {
+              limit ??= {
+                code: error.code,
+                provider,
+                operation,
+                number: error.number,
+                maxCalls: error.maxCalls,
+              }
+              event.error = error.code
+            }
+
+            throw error
           } finally {
             event.durationMs = performance.now() - requestStartedAt
           }
@@ -53,34 +93,54 @@ async function run<T>({
   )
 
   const executeWorkflow = async (): Promise<RunReport<T>> => {
-    try {
-      const value = await execute()
+    let execution: RunReport<T>["execution"]
 
-      return {
-        counters: counters.snapshot(),
-        requests: [...requests],
-        status: "unverified",
-        execution: { status: "returned", value },
-      }
+    try {
+      execution = { status: "returned", value: await execute() }
     } catch (error) {
-      return {
-        counters: counters.snapshot(),
-        requests: [...requests],
-        status: "failed",
-        execution: { status: "threw", error },
-      }
+      execution = { status: "threw", error }
     }
+
+    const metrics = {
+      scenarios,
+      counters: counters.snapshot(),
+      requests: [...requests],
+      ...(limit ? { limit } : {}),
+    }
+
+    if (execution.status === "threw") {
+      report = { ...metrics, status: "failed", execution }
+    } else if (limit) {
+      report = { ...metrics, status: "failed", execution, limit }
+    } else {
+      report = { ...metrics, status: "unverified", execution }
+    }
+
+    return report
   }
 
   if (providers.length === 0) return executeWorkflow()
 
-  return withHttpInterception(
-    {
-      protectedOrigins: providers.map((provider) => provider.origin),
-      mocks,
-    },
-    executeWorkflow,
-  )
+  try {
+    return await withHttpInterception(
+      {
+        protectedOrigins: providers.map((provider) => provider.origin),
+        mocks,
+      },
+      executeWorkflow,
+    )
+  } catch (error) {
+    if (
+      error instanceof HttpInterceptionError &&
+      error.cause instanceof RequestLimitError &&
+      limit &&
+      report
+    ) {
+      return report
+    }
+
+    throw error
+  }
 }
 
 export const faultkit = { run }

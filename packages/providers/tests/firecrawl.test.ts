@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
 import { firecrawl } from "../src/firecrawl"
@@ -48,6 +51,76 @@ describe("Firecrawl scenarios", () => {
         success: true,
         data: { markdown: "# Original", metadata: { title: "Original" } },
       })
+    }
+  })
+
+  it("rejects invalid random error selections before execution", () => {
+    expect(() => firecrawl.scrape.random({ errors: [] })).toThrow(TypeError)
+    expect(() =>
+      firecrawl.scrape.random({
+        // @ts-expect-error Exercise invalid configuration from JavaScript callers.
+        errors: ["unknown-error"],
+      }),
+    ).toThrow(TypeError)
+  })
+
+  it("treats repeated error identifiers as one eligible error", () => {
+    const scenario = firecrawl.scrape.random({
+      seed: 42,
+      errors: ["rate-limit", "rate-limit"],
+    })
+
+    expect(scenario.errors).toEqual(["rate-limit"])
+    expect(scenario.step(1).id).toBe("rate-limit")
+  })
+
+  it("loads and snapshots a JSON success fixture at configuration time", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "faultkit-fixture-"))
+    const path = join(directory, "scrape.json")
+
+    try {
+      writeFileSync(
+        path,
+        JSON.stringify({
+          markdown: "# Local JSON",
+          metadata: { title: "Local" },
+        }),
+      )
+      const random = firecrawl.scrape.random({
+        seed: 42,
+        failureRate: 0,
+        successFixture: path,
+      })
+      const sequence = firecrawl.scrape.sequence(["success"], {
+        successFixture: path,
+      })
+      const direct = firecrawl.scrape.success(path)
+
+      writeFileSync(path, JSON.stringify({ markdown: "# Changed" }))
+
+      for (const scenario of [random.step(1), sequence.step(1), direct]) {
+        await expect(scenario.response().json()).resolves.toEqual({
+          success: true,
+          data: { markdown: "# Local JSON", metadata: { title: "Local" } },
+        })
+      }
+
+      writeFileSync(path, "invalid JSON")
+      expect(() => firecrawl.scrape.random({ successFixture: path })).toThrow(
+        SyntaxError,
+      )
+
+      writeFileSync(path, JSON.stringify({ markdown: 12 }))
+      expect(() => firecrawl.scrape.random({ successFixture: path })).toThrow(
+        TypeError,
+      )
+      expect(() =>
+        firecrawl.scrape.random({
+          successFixture: join(directory, "missing.json"),
+        }),
+      ).toThrow()
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
     }
   })
 })

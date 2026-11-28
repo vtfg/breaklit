@@ -1,5 +1,5 @@
 import dns from "node:dns"
-import { faultkit } from "@faultkit/core"
+import { faultkit, type RunReport } from "@faultkit/core"
 import { firecrawl } from "@faultkit/providers"
 import { Firecrawl, SdkError } from "firecrawl"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -287,6 +287,134 @@ describe("Firecrawl integration", () => {
     expect(dns.lookup).not.toHaveBeenCalled()
   })
 
+  it("replays seeded random outcomes across executions through the SDK", async () => {
+    const provider = firecrawl({
+      scrape: firecrawl.scrape.random({
+        seed: 42,
+        failureRate: 0.5,
+        errors: ["rate-limit", "server-error"],
+        maxCalls: 8,
+        successFixture: { markdown: "# Seeded fixture" },
+      }),
+    })
+    const reports: RunReport<(string | number)[]>[] = []
+
+    async function agent() {
+      const results: (string | number)[] = []
+
+      for (let request = 0; request < 8; request += 1) {
+        try {
+          const page = await client.scrape(`https://example.com/${request}`)
+          results.push(page.markdown ?? "")
+        } catch (error) {
+          if (!(error instanceof SdkError) || error.status === undefined)
+            throw error
+
+          results.push(error.status)
+        }
+      }
+
+      return results
+    }
+
+    for (let run = 0; run < 2; run += 1) {
+      const report = await faultkit.run({
+        providers: [provider],
+        execute: () => agent(),
+      })
+      reports.push(report)
+
+      expect(report).toMatchObject({
+        status: "unverified",
+        execution: { status: "returned" },
+        counters: [{ provider: "firecrawl", operation: "scrape", count: 8 }],
+        scenarios: [
+          {
+            provider: "firecrawl",
+            operation: "scrape",
+            scenario: "random",
+            seed: 42,
+            failureRate: 0.5,
+            maxCalls: 8,
+            errors: ["rate-limit", "server-error"],
+          },
+        ],
+      })
+      expect(report.requests.map(({ number }) => number)).toEqual([
+        1, 2, 3, 4, 5, 6, 7, 8,
+      ])
+      expect(report.requests.every(({ seed }) => seed === 42)).toBe(true)
+      expect(new Set(report.requests.map(({ outcome }) => outcome))).toEqual(
+        new Set(["rate-limit", "server-error", "success"]),
+      )
+    }
+
+    expect(reports[0]?.execution).toEqual(reports[1]?.execution)
+    expect(
+      reports[0]?.requests.map(({ outcome, status }) => ({ outcome, status })),
+    ).toEqual(
+      reports[1]?.requests.map(({ outcome, status }) => ({ outcome, status })),
+    )
+    expect(dns.lookup).not.toHaveBeenCalled()
+  })
+
+  it.each([true, false])(
+    "preserves a failed budget report when the SDK error is caught=%s",
+    async (caught) => {
+      const originalFetch = globalThis.fetch
+      const report = await faultkit.run({
+        providers: [
+          firecrawl({
+            scrape: firecrawl.scrape.random({
+              seed: 42,
+              errors: ["bad-gateway"],
+              maxCalls: 1,
+            }),
+          }),
+        ],
+        execute: async () => {
+          try {
+            return await client.scrape("https://example.com")
+          } catch (error) {
+            if (!caught) throw error
+
+            return "caught"
+          }
+        },
+      })
+
+      expect(report).toMatchObject({
+        status: "failed",
+        execution: { status: caught ? "returned" : "threw" },
+        counters: [{ provider: "firecrawl", operation: "scrape", count: 2 }],
+        limit: {
+          code: "MAX_CALLS_EXCEEDED",
+          provider: "firecrawl",
+          operation: "scrape",
+          number: 2,
+          maxCalls: 1,
+        },
+      })
+      expect(report.requests).toEqual([
+        expect.objectContaining({
+          number: 1,
+          seed: 42,
+          outcome: "bad-gateway",
+          status: 502,
+        }),
+        expect.objectContaining({
+          number: 2,
+          seed: 42,
+          error: "MAX_CALLS_EXCEEDED",
+        }),
+      ])
+      expect(report.requests[1]).not.toHaveProperty("status")
+      expect(report.requests[1]).not.toHaveProperty("outcome")
+      expect(globalThis.fetch).toBe(originalFetch)
+      expect(dns.lookup).not.toHaveBeenCalled()
+    },
+  )
+
   it("rejects unmatched provider traffic even when the workflow catches it", async () => {
     await expect(
       faultkit.run({
@@ -316,6 +444,9 @@ describe("Firecrawl integration", () => {
     expect(report).toEqual({
       status: "failed",
       execution: { status: "threw", error },
+      scenarios: [
+        { provider: "firecrawl", operation: "scrape", scenario: "rate-limit" },
+      ],
       counters: [{ provider: "firecrawl", operation: "scrape", count: 0 }],
       requests: [],
     })

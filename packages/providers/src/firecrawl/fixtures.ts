@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import type { Scenario } from "@faultkit/core"
 
 export interface FirecrawlScrapeFixture {
@@ -9,6 +10,8 @@ export interface FirecrawlScrapeFixture {
     statusCode?: number
   }
 }
+
+export type FirecrawlScrapeFixtureSource = FirecrawlScrapeFixture | string
 
 const scrapeSuccessFixture: FirecrawlScrapeFixture = {
   markdown:
@@ -25,14 +28,24 @@ export class FirecrawlSuccessScenario implements Scenario {
   readonly id = "success"
   private readonly body: string
 
-  constructor(fixture: FirecrawlScrapeFixture = scrapeSuccessFixture) {
-    if (!fixture || typeof fixture.markdown !== "string") {
+  constructor(fixture: FirecrawlScrapeFixtureSource = scrapeSuccessFixture) {
+    const data: unknown =
+      typeof fixture === "string"
+        ? JSON.parse(readFileSync(fixture, "utf8"))
+        : fixture
+
+    if (
+      !data ||
+      typeof data !== "object" ||
+      !("markdown" in data) ||
+      typeof data.markdown !== "string"
+    ) {
       throw new TypeError(
         "A Firecrawl scrape fixture must contain a markdown string.",
       )
     }
 
-    const { metadata } = fixture
+    const metadata = "metadata" in data ? data.metadata : undefined
 
     if (metadata !== undefined) {
       if (
@@ -43,20 +56,24 @@ export class FirecrawlSuccessScenario implements Scenario {
         throw new TypeError("Fixture metadata must be an object.")
       }
 
+      const values = metadata as Record<string, unknown>
+
       for (const field of ["title", "description", "sourceURL"] as const) {
-        if (
-          metadata[field] !== undefined &&
-          typeof metadata[field] !== "string"
-        ) {
+        const value = values[field]
+
+        if (value !== undefined && typeof value !== "string") {
           throw new TypeError(`Fixture metadata ${field} must be a string.`)
         }
       }
 
+      const { statusCode } = values
+
       if (
-        metadata.statusCode !== undefined &&
-        (!Number.isInteger(metadata.statusCode) ||
-          metadata.statusCode < 100 ||
-          metadata.statusCode > 599)
+        statusCode !== undefined &&
+        (typeof statusCode !== "number" ||
+          !Number.isInteger(statusCode) ||
+          statusCode < 100 ||
+          statusCode > 599)
       ) {
         throw new TypeError(
           "Fixture metadata statusCode must be a valid HTTP status.",
@@ -64,7 +81,7 @@ export class FirecrawlSuccessScenario implements Scenario {
       }
     }
 
-    this.body = JSON.stringify({ success: true, data: fixture })
+    this.body = JSON.stringify({ success: true, data })
   }
 
   response(): Response {

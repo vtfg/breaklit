@@ -1,3 +1,4 @@
+import type { RandomScenario } from "./random"
 import type { SequenceScenario } from "./sequence"
 
 export interface Scenario {
@@ -5,7 +6,7 @@ export interface Scenario {
   response(): Response
 }
 
-export type ScenarioDefinition = Scenario | SequenceScenario
+export type ScenarioDefinition = Scenario | SequenceScenario | RandomScenario
 
 export interface ProviderOperation {
   name: string
@@ -38,14 +39,36 @@ export interface RequestEvent {
   method: string
   scenario: string
   outcome?: string
+  seed?: number
+  error?: "MAX_CALLS_EXCEEDED"
   status?: number
   startedAtMs: number
   durationMs: number
 }
 
+export interface ScenarioConfiguration {
+  provider: string
+  operation: string
+  scenario: string
+  seed?: number
+  failureRate?: number
+  maxCalls?: number
+  errors?: readonly string[]
+}
+
+export interface RequestLimit {
+  code: "MAX_CALLS_EXCEEDED"
+  provider: string
+  operation: string
+  number: number
+  maxCalls: number
+}
+
 export interface RunMetrics {
+  scenarios: ScenarioConfiguration[]
   counters: RequestCounter[]
   requests: RequestEvent[]
+  limit?: RequestLimit
 }
 
 export type RunReport<T> = RunMetrics &
@@ -57,5 +80,10 @@ export type RunReport<T> = RunMetrics &
     | {
         status: "failed"
         execution: { status: "threw"; error: unknown }
+      }
+    | {
+        status: "failed"
+        execution: { status: "returned"; value: T }
+        limit: RequestLimit
       }
   )

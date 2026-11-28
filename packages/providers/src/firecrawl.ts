@@ -1,5 +1,7 @@
 import {
   type ProviderDefinition,
+  type RandomOptions,
+  RandomScenario,
   type Scenario,
   type ScenarioDefinition,
   SequenceScenario,
@@ -12,12 +14,15 @@ import {
   scrapeErrors,
 } from "./firecrawl/errors"
 import {
-  type FirecrawlScrapeFixture,
+  type FirecrawlScrapeFixtureSource,
   FirecrawlSuccessScenario,
 } from "./firecrawl/fixtures"
 
 export type { FirecrawlScrapeError, RateLimitOptions } from "./firecrawl/errors"
-export type { FirecrawlScrapeFixture } from "./firecrawl/fixtures"
+export type {
+  FirecrawlScrapeFixture,
+  FirecrawlScrapeFixtureSource,
+} from "./firecrawl/fixtures"
 
 export interface FirecrawlOptions {
   scrape: ScenarioDefinition
@@ -26,7 +31,12 @@ export interface FirecrawlOptions {
 export type FirecrawlScrapeOutcome = FirecrawlScrapeError | "success"
 
 export interface FirecrawlSequenceOptions {
-  successFixture?: FirecrawlScrapeFixture
+  successFixture?: FirecrawlScrapeFixtureSource
+}
+
+export interface FirecrawlRandomOptions extends RandomOptions {
+  errors?: readonly FirecrawlScrapeError[]
+  successFixture?: FirecrawlScrapeFixtureSource
 }
 
 export function firecrawl({ scrape }: FirecrawlOptions): ProviderDefinition {
@@ -48,7 +58,7 @@ firecrawl.scrape = {
     return new FirecrawlErrorScenario("server-error")
   },
 
-  success(fixture?: FirecrawlScrapeFixture): Scenario {
+  success(fixture?: FirecrawlScrapeFixtureSource): Scenario {
     return new FirecrawlSuccessScenario(fixture)
   },
 
@@ -69,5 +79,25 @@ firecrawl.scrape = {
         return new FirecrawlErrorScenario(step)
       }),
     )
+  },
+
+  random({
+    errors = Object.keys(scrapeErrors) as FirecrawlScrapeError[],
+    successFixture,
+    ...options
+  }: FirecrawlRandomOptions = {}): RandomScenario {
+    const failures = [...new Set(errors)].map((error) => {
+      if (!Object.hasOwn(scrapeErrors, error)) {
+        throw new TypeError(`Unknown Firecrawl scrape error: ${error}`)
+      }
+
+      return new FirecrawlErrorScenario(error)
+    })
+
+    return new RandomScenario({
+      ...options,
+      errors: failures,
+      success: new FirecrawlSuccessScenario(successFixture),
+    })
   },
 }
