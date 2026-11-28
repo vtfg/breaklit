@@ -1,1 +1,1 @@
-console.log("@faultkit/http");
+console.log("@faultkit/http")

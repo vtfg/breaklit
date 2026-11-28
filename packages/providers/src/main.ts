@@ -1,1 +1,1 @@
-console.log("@faultkit/providers");
+console.log("@faultkit/providers")

@@ -1,1 +1,1 @@
-console.log("@faultkit/core");
+console.log("@faultkit/core")
