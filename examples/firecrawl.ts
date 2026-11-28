@@ -2,29 +2,48 @@ import { faultkit } from "@faultkit/core"
 import { firecrawl } from "@faultkit/providers"
 import { Firecrawl } from "firecrawl"
 
-async function agent() {
+async function agent(maxAttempts: number) {
   const client = new Firecrawl({
     apiKey: "api-key-goes-here",
-    maxRetries: 3,
+    // Firecrawl 4.57.0 includes the initial attempt in maxRetries.
+    maxRetries: maxAttempts,
   })
 
-  const page = await client.scrape("https://example.com", {
+  return client.scrape("https://example.com", {
     formats: ["markdown"],
   })
-
-  console.log(page.markdown)
 }
 
-const report = await faultkit.run({
-  execute: () => agent(),
-  providers: [
-    firecrawl({
-      scrape: firecrawl.scrape.sequence(
-        ["bad-gateway", "bad-gateway", "success"],
-        { successFixture: { markdown: "# Recovered page" } },
-      ),
+const providers = [
+  firecrawl({
+    scrape: firecrawl.scrape.random({
+      seed: 42,
+      failureRate: 0.5,
+      errors: ["bad-gateway"],
+      maxCalls: 4,
+      successFixture: { markdown: "# Recovered page" },
     }),
-  ],
-})
+  }),
+]
 
-console.log(report)
+for (const { name, maxAttempts } of [
+  { name: "Firecrawl without retries", maxAttempts: 1 },
+  { name: "Firecrawl with bounded retries", maxAttempts: 3 },
+]) {
+  const report = await faultkit.run({
+    name,
+    execute: () => agent(maxAttempts),
+    providers,
+    assertions: {
+      "returns the recovered page": ({ execution }) =>
+        execution.status === "returned" &&
+        execution.value.markdown === "# Recovered page",
+      "injects a retryable failure": ({ requests }) =>
+        requests.some(
+          ({ fault, injected }) => fault === "bad-gateway" && injected,
+        ),
+    },
+  })
+
+  console.dir(report, { depth: null, colors: true })
+}

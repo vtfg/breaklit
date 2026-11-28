@@ -1,6 +1,9 @@
 import { HttpInterceptionError, withHttpInterception } from "@faultkit/http"
 
+import { Assertions } from "./assertions"
 import { RequestCounters } from "./counters"
+import { Coverage } from "./coverage"
+import { RequestEvents } from "./events"
 import { RequestLimitError, RunTimeoutError } from "./limits"
 import type {
   RequestEvent,
@@ -16,7 +19,17 @@ async function run<T>({
   providers = [],
   maxCalls,
   timeoutMs = 30_000,
+  name,
+  assertions: checks,
+  requiredFaults,
+  expectExecution,
 }: RunOptions<T>): Promise<RunReport<T>> {
+  if (name !== undefined && (typeof name !== "string" || !name.trim())) {
+    throw new TypeError("name must be a nonempty string.")
+  }
+
+  const assertions = new Assertions(checks, expectExecution)
+
   if (
     maxCalls !== undefined &&
     (!Number.isSafeInteger(maxCalls) || maxCalls < 1)
@@ -35,14 +48,14 @@ async function run<T>({
   const startedAt = performance.now()
   const controller = new AbortController()
   const counters = new RequestCounters()
-  const requests: RequestEvent[] = []
+  const requests = new RequestEvents()
   const scenarios: ScenarioConfiguration[] = []
   let limit: RequestLimit | undefined
   let timeout: RunMetrics["timeout"]
   let execution: RunReport<T>["execution"] | undefined
 
   const mocks = providers.flatMap(({ id: provider, origin, operations }) =>
-    operations.map(({ name: operation, method, path, scenario }) => {
+    operations.map(({ name: operation, method, path, scenario, catalog }) => {
       const operationMaxCalls =
         "maxCalls" in scenario
           ? Math.min(maxCalls ?? Infinity, scenario.maxCalls)
@@ -54,6 +67,8 @@ async function run<T>({
         operation,
         scenario: scenario.id,
         maxCalls: operationMaxCalls,
+        ...(catalog ? { catalog: [...catalog] } : {}),
+        ...("outcomes" in scenario ? { steps: [...scenario.outcomes] } : {}),
         ...("seed" in scenario
           ? {
               seed: scenario.seed,
@@ -66,7 +81,8 @@ async function run<T>({
       return {
         method,
         url: new URL(path, origin).href,
-        respond: () => {
+        onResponse: requests.injected,
+        respond: (request: Request) => {
           const requestStartedAt = performance.now()
           const event: RequestEvent = {
             provider,
@@ -78,7 +94,7 @@ async function run<T>({
             durationMs: 0,
           }
 
-          requests.push(event)
+          requests.record(request, event)
 
           try {
             let selected = scenario
@@ -95,6 +111,8 @@ async function run<T>({
               selected = selected.step(event.number)
               event.outcome = selected.id
             }
+
+            if (catalog?.includes(selected.id)) event.fault = selected.id
 
             const response = selected.response()
             event.status = response.status
@@ -122,6 +140,8 @@ async function run<T>({
     }),
   )
 
+  const coverage = new Coverage(scenarios, requiredFaults)
+
   const { promise: deadline, resolve: resolveDeadline } =
     Promise.withResolvers<RunReport<T>["execution"]>()
   const expire = () => {
@@ -147,6 +167,23 @@ async function run<T>({
     } catch (error) {
       execution = { status: "threw", error }
     }
+
+    if (performance.now() - startedAt >= timeoutMs) expire()
+
+    const events = requests.snapshot()
+
+    await assertions.evaluate(
+      {
+        execution,
+        scenarios,
+        counters: counters.snapshot(),
+        requests: events,
+        coverage: coverage.report(events, limit),
+        ...(limit ? { limit } : {}),
+        ...(timeout ? { timeout } : {}),
+      },
+      controller.signal,
+    )
 
     if (performance.now() - startedAt >= timeoutMs) expire()
 
@@ -192,24 +229,30 @@ async function run<T>({
   const metrics = {
     scenarios,
     counters: counters.snapshot(),
-    requests: requests.map((event) => ({ ...event })),
+    requests: requests.snapshot(),
+    durationMs: performance.now() - startedAt,
     ...(limit ? { limit } : {}),
     ...(timeout ? { timeout } : {}),
   }
 
-  if (outcome.status !== "returned") {
-    return { ...metrics, status: "failed", execution: outcome }
-  }
+  const observedCoverage = coverage.report(metrics.requests, limit)
+  const results = assertions.snapshot()
+  const failed =
+    Boolean(timeout || limit) ||
+    outcome.status !== (expectExecution ?? "returned") ||
+    results.some((result) => result.status !== "passed") ||
+    observedCoverage.requirements.some(
+      (target) => target.status !== "exercised",
+    )
 
-  if (timeout) {
-    return { ...metrics, status: "failed", execution: outcome, timeout }
+  return {
+    ...metrics,
+    ...(name === undefined ? {} : { name }),
+    status: failed ? "failed" : results.length ? "passed" : "unverified",
+    execution: outcome,
+    coverage: observedCoverage,
+    assertions: results,
   }
-
-  if (limit) {
-    return { ...metrics, status: "failed", execution: outcome, limit }
-  }
-
-  return { ...metrics, status: "unverified", execution: outcome }
 }
 
 export const faultkit = { run }

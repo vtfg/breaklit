@@ -30,8 +30,12 @@ function forbidNetwork() {
 describe("HTTP interception", () => {
   it("matches requests with query strings and preserves mock headers", async () => {
     const network = forbidNetwork()
+    const onResponse = vi.fn()
     await withHttpInterception(
-      { protectedOrigins: [apiOrigin], mocks: [mockEndpoint()] },
+      {
+        protectedOrigins: [apiOrigin],
+        mocks: [{ ...mockEndpoint(), onResponse }],
+      },
       async () => {
         const response = await fetch(`${endpoint}?trace=private`, {
           method: "POST",
@@ -43,6 +47,7 @@ describe("HTTP interception", () => {
         })
       },
     )
+    expect(onResponse).toHaveBeenCalledExactlyOnceWith(expect.any(Request))
     expect(network).not.toHaveBeenCalled()
   })
 
@@ -137,29 +142,35 @@ describe("HTTP interception", () => {
     expect(globalThis.fetch).toBe(originalFetch)
   })
 
-  it("discards an in-flight mock response after cancellation", async () => {
-    const network = forbidNetwork()
-    const controller = new AbortController()
-    const started = Promise.withResolvers<void>()
-    const response = Promise.withResolvers<Response>()
+  it.each(["session", "request"])(
+    "discards an in-flight mock response after %s cancellation",
+    async (cancellation) => {
+      const network = forbidNetwork()
+      const controller = new AbortController()
+      const started = Promise.withResolvers<void>()
+      const response = Promise.withResolvers<Response>()
+      const onResponse = vi.fn()
 
-    await expect(
-      withHttpInterception(
+      const run = withHttpInterception(
         {
           protectedOrigins: [apiOrigin],
           mocks: [
             {
               ...mockEndpoint(),
+              onResponse,
               respond: () => {
                 started.resolve()
                 return response.promise
               },
             },
           ],
-          signal: controller.signal,
+          ...(cancellation === "session" ? { signal: controller.signal } : {}),
         },
         async () => {
-          const request = fetch(endpoint, { method: "POST" })
+          const request = fetch(endpoint, {
+            method: "POST",
+            signal: controller.signal,
+          })
           const rejected = expect(request).rejects.toThrow()
           await started.promise
 
@@ -167,11 +178,18 @@ describe("HTTP interception", () => {
           response.resolve(Response.json({ message: "Too late" }))
           await rejected
         },
-      ),
-    ).rejects.toMatchObject({ code: "SESSION_ABORTED" })
+      )
 
-    expect(network).not.toHaveBeenCalled()
-  })
+      if (cancellation === "session") {
+        await expect(run).rejects.toMatchObject({ code: "SESSION_ABORTED" })
+      } else {
+        await run
+      }
+
+      expect(onResponse).not.toHaveBeenCalled()
+      expect(network).not.toHaveBeenCalled()
+    },
+  )
 
   it("retains the guard until pending mock work settles after an aborted fetch", async () => {
     const network = forbidNetwork()
@@ -299,12 +317,17 @@ describe("HTTP interception", () => {
 
   it("fails closed when a mock produces no Response", async () => {
     const network = forbidNetwork()
+    const onResponse = vi.fn()
     await expect(
       withHttpInterception(
         {
           protectedOrigins: [apiOrigin],
           mocks: [
-            { ...mockEndpoint(), respond: async () => undefined as never },
+            {
+              ...mockEndpoint(),
+              onResponse,
+              respond: async () => undefined as never,
+            },
           ],
         },
         async () => {
@@ -312,6 +335,7 @@ describe("HTTP interception", () => {
         },
       ),
     ).rejects.toMatchObject({ code: "MOCK_RESPONSE_FAILED" })
+    expect(onResponse).not.toHaveBeenCalled()
     expect(network).not.toHaveBeenCalled()
   })
 

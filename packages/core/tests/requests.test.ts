@@ -79,6 +79,7 @@ it("reports independent operation counts and response events without request dat
     ].map((event) => ({
       ...event,
       scenario: "success-fixture",
+      injected: true,
       status: 200,
       startedAtMs: expect.any(Number),
       durationMs: expect.any(Number),

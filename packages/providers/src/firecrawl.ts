@@ -44,7 +44,13 @@ export function firecrawl({ scrape }: FirecrawlOptions): ProviderDefinition {
     id: "firecrawl",
     origin: "https://api.firecrawl.dev",
     operations: [
-      { name: "scrape", method: "POST", path: "/v2/scrape", scenario: scrape },
+      {
+        name: "scrape",
+        method: "POST",
+        path: "/v2/scrape",
+        scenario: scrape,
+        catalog: Object.keys(scrapeErrors),
+      },
     ],
   }
 }

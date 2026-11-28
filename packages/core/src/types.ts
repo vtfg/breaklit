@@ -13,6 +13,7 @@ export interface ProviderOperation {
   method: string
   path: string
   scenario: ScenarioDefinition
+  catalog?: readonly string[]
 }
 
 export interface ProviderDefinition {
@@ -30,6 +31,10 @@ export interface RunOptions<T> {
   providers?: readonly ProviderDefinition[]
   maxCalls?: number
   timeoutMs?: number
+  name?: string
+  assertions?: Record<string, Assertion<T>>
+  requiredFaults?: readonly RequiredFault[]
+  expectExecution?: "returned" | "threw"
 }
 
 export interface RequestCounter {
@@ -45,6 +50,8 @@ export interface RequestEvent {
   method: string
   scenario: string
   outcome?: string
+  fault?: string
+  injected?: boolean
   seed?: number
   error?: "MAX_CALLS_EXCEEDED"
   status?: number
@@ -60,6 +67,8 @@ export interface ScenarioConfiguration {
   failureRate?: number
   maxCalls?: number
   errors?: readonly string[]
+  catalog?: readonly string[]
+  steps?: readonly string[]
 }
 
 export interface RequestLimit {
@@ -81,24 +90,68 @@ export interface RunMetrics {
   }
 }
 
-export type RunReport<T> = RunMetrics &
-  (
-    | {
-        status: "unverified"
-        execution: { status: "returned"; value: T }
-      }
-    | {
-        status: "failed"
-        execution: { status: "threw"; error: unknown } | { status: "pending" }
-      }
-    | {
-        status: "failed"
-        execution: { status: "returned"; value: T }
-        limit: RequestLimit
-      }
-    | {
-        status: "failed"
-        execution: { status: "returned"; value: T }
-        timeout: { code: "EXECUTION_TIMEOUT"; timeoutMs: number }
-      }
-  )
+export type RunExecution<T> =
+  | { status: "returned"; value: T }
+  | { status: "threw"; error: unknown }
+  | { status: "pending" }
+
+export type CoverageStatus =
+  | "exercised"
+  | "not-reached"
+  | "not-scheduled"
+  | "budget-exceeded"
+
+export interface RequiredFault {
+  provider: string
+  operation: string
+  fault: string
+  number?: number
+}
+
+export interface FaultCoverage {
+  fault: string
+  status: CoverageStatus
+  numbers: number[]
+}
+
+export interface StepCoverage {
+  number: number
+  outcome: string
+  status: CoverageStatus
+}
+
+export interface OperationCoverage {
+  provider: string
+  operation: string
+  status: CoverageStatus
+  faults: FaultCoverage[]
+  steps: StepCoverage[]
+}
+
+export interface CoverageReport {
+  operations: OperationCoverage[]
+  requirements: (RequiredFault & { status: CoverageStatus })[]
+}
+
+export interface RunObservation<T> extends RunMetrics {
+  execution: RunExecution<T>
+  coverage: CoverageReport
+}
+
+export type Assertion<T> = (
+  context: RunObservation<T> & RunContext,
+) => boolean | void | Promise<boolean | undefined> | Promise<void>
+
+export interface AssertionResult {
+  name: string
+  status: "passed" | "failed" | "pending" | "not-evaluated"
+  expected?: "returned" | "threw"
+  error?: unknown
+}
+
+export interface RunReport<T> extends RunObservation<T> {
+  durationMs: number
+  name?: string
+  status: "passed" | "failed" | "unverified"
+  assertions: AssertionResult[]
+}

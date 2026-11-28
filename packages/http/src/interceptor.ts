@@ -7,6 +7,7 @@ export interface HttpMock {
   method: string
   url: string
   respond: (request: Request) => Response | Promise<Response>
+  onResponse?: (request: Request) => void
 }
 
 export interface HttpInterceptionOptions {
@@ -108,6 +109,7 @@ export async function withHttpInterception<T>(
       origin: url.origin,
       pathname: url.pathname,
       respond: mock.respond,
+      onResponse: mock.onResponse,
     }
   })
 
@@ -145,13 +147,15 @@ export async function withHttpInterception<T>(
         responses.add(pending)
         const response = await pending
 
-        if (closing || options.signal?.aborted) {
+        if (closing || options.signal?.aborted || request.signal.aborted) {
           return Response.error()
         }
 
         if (!(response instanceof Response)) {
           throw new TypeError("Invalid mock response.")
         }
+
+        mock.onResponse?.(request)
         return response
       } catch (error) {
         failure ??= new HttpInterceptionError("MOCK_RESPONSE_FAILED", {

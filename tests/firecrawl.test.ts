@@ -47,6 +47,8 @@ describe("Firecrawl integration", () => {
         number: 1,
         method: "POST",
         scenario: "rate-limit",
+        fault: "rate-limit",
+        injected: true,
         status: 429,
         startedAtMs: expect.any(Number),
         durationMs: expect.any(Number),
@@ -101,14 +103,47 @@ describe("Firecrawl integration", () => {
         }),
       ],
       execute: () => retryingClient.scrape("https://example.com"),
+      requiredFaults: [
+        {
+          provider: "firecrawl",
+          operation: "scrape",
+          fault: "bad-gateway",
+          number: 1,
+        },
+      ],
+      assertions: {
+        "recovers the page": ({ execution }) =>
+          execution.status === "returned" &&
+          execution.value.markdown === "# Local fixture",
+        "retries once": ({ counters }) => counters[0]?.count === 2,
+      },
     })
 
     expect(report).toMatchObject({
+      status: "passed",
       execution: {
         status: "returned",
         value: { markdown: "# Local fixture" },
       },
       counters: [{ provider: "firecrawl", operation: "scrape", count: 2 }],
+      coverage: {
+        requirements: [
+          { fault: "bad-gateway", number: 1, status: "exercised" },
+        ],
+        operations: [
+          {
+            faults: [
+              { fault: "rate-limit", status: "not-scheduled", numbers: [] },
+              { fault: "server-error", status: "not-scheduled", numbers: [] },
+              { fault: "bad-gateway", status: "exercised", numbers: [1] },
+            ],
+            steps: [
+              { number: 1, outcome: "bad-gateway", status: "exercised" },
+              { number: 2, outcome: "success", status: "exercised" },
+            ],
+          },
+        ],
+      },
     })
 
     expect(
@@ -490,7 +525,7 @@ describe("Firecrawl integration", () => {
       },
     })
 
-    expect(report).toEqual({
+    expect(report).toMatchObject({
       status: "failed",
       execution: { status: "threw", error },
       scenarios: [
@@ -512,40 +547,93 @@ describe("Firecrawl integration", () => {
     expect(globalThis.fetch).toBe(originalFetch)
   })
 
-  it("runs the sequence example through SDK retries against source", async () => {
+  it("demonstrates failed and corrected workflows under the same seeded faults", async () => {
     vi.stubEnv("FIRECRAWL_API_URL", undefined)
-    const log = vi.spyOn(console, "log").mockImplementation(() => {})
+    const log = vi.spyOn(console, "dir").mockImplementation(() => {})
 
     await import("../examples/firecrawl")
 
-    expect(log).toHaveBeenCalledWith("# Recovered page")
+    expect(log).toHaveBeenCalledTimes(2)
 
-    expect(log).toHaveBeenCalledWith(
+    expect(log).toHaveBeenNthCalledWith(
+      1,
       expect.objectContaining({
-        status: "unverified",
-        execution: { status: "returned", value: undefined },
-        counters: [{ provider: "firecrawl", operation: "scrape", count: 3 }],
+        name: "Firecrawl without retries",
+        status: "failed",
+        execution: {
+          status: "threw",
+          error: expect.any(SdkError),
+        },
+        assertions: [
+          {
+            name: "returns the recovered page",
+            status: "failed",
+            error: expect.any(Error),
+          },
+          { name: "injects a retryable failure", status: "passed" },
+        ],
+        counters: [{ provider: "firecrawl", operation: "scrape", count: 1 }],
         requests: [
           expect.objectContaining({
-            scenario: "sequence",
+            scenario: "random",
             outcome: "bad-gateway",
+            fault: "bad-gateway",
+            injected: true,
+            seed: 42,
+            number: 1,
+            status: 502,
+          }),
+        ],
+      }),
+      { depth: null, colors: true },
+    )
+
+    expect(log).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        name: "Firecrawl with bounded retries",
+        status: "passed",
+        execution: {
+          status: "returned",
+          value: { markdown: "# Recovered page" },
+        },
+        scenarios: [
+          expect.objectContaining({
+            provider: "firecrawl",
+            operation: "scrape",
+            scenario: "random",
+            seed: 42,
+            failureRate: 0.5,
+            errors: ["bad-gateway"],
+            maxCalls: 4,
+          }),
+        ],
+        assertions: [
+          { name: "returns the recovered page", status: "passed" },
+          { name: "injects a retryable failure", status: "passed" },
+        ],
+        counters: [{ provider: "firecrawl", operation: "scrape", count: 2 }],
+        requests: [
+          expect.objectContaining({
+            scenario: "random",
+            outcome: "bad-gateway",
+            fault: "bad-gateway",
+            injected: true,
+            seed: 42,
             number: 1,
             status: 502,
           }),
           expect.objectContaining({
-            scenario: "sequence",
-            outcome: "bad-gateway",
-            number: 2,
-            status: 502,
-          }),
-          expect.objectContaining({
-            scenario: "sequence",
+            scenario: "random",
             outcome: "success",
-            number: 3,
+            injected: true,
+            seed: 42,
+            number: 2,
             status: 200,
           }),
         ],
       }),
+      { depth: null, colors: true },
     )
 
     expect(dns.lookup).not.toHaveBeenCalled()
