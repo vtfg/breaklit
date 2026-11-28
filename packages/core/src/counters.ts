@@ -1,23 +1,25 @@
 import type { RequestCounter } from "./types"
 
-export function createRequestCounters() {
-  const counters = new Map<string, RequestCounter>()
+export class RequestCounters {
+  private readonly counters = new Map<string, RequestCounter>()
 
-  function getCounter(provider: string, operation: string) {
+  register(provider: string, operation: string): RequestCounter {
     const key = JSON.stringify([provider, operation])
-    let counter = counters.get(key)
+    let counter = this.counters.get(key)
+
     if (!counter) {
       counter = { provider, operation, count: 0 }
-      counters.set(key, counter)
+      this.counters.set(key, counter)
     }
+
     return counter
   }
 
-  return {
-    register: getCounter,
-    increment: (provider: string, operation: string) =>
-      ++getCounter(provider, operation).count,
-    snapshot: () =>
-      Array.from(counters.values(), (counter) => ({ ...counter })),
+  increment(provider: string, operation: string): number {
+    return ++this.register(provider, operation).count
+  }
+
+  snapshot(): RequestCounter[] {
+    return Array.from(this.counters.values(), (counter) => ({ ...counter }))
   }
 }

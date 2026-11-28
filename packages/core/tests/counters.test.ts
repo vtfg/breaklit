@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest"
 
-import { createRequestCounters } from "../src/counters"
+import { RequestCounters } from "../src/counters"
 
 describe("Request counters", () => {
   it("counts each provider and operation independently", () => {
-    const counters = createRequestCounters()
+    const counters = new RequestCounters()
 
     expect(counters.increment("first", "read")).toBe(1)
     expect(counters.increment("first", "read")).toBe(2)
@@ -18,7 +18,8 @@ describe("Request counters", () => {
   })
 
   it("keeps uncalled operations at zero without resetting existing counts", () => {
-    const counters = createRequestCounters()
+    const counters = new RequestCounters()
+
     counters.register("first", "read")
     counters.register("first", "write")
     counters.increment("first", "read")
@@ -31,8 +32,9 @@ describe("Request counters", () => {
   })
 
   it("isolates counters and detaches snapshots from future updates", () => {
-    const first = createRequestCounters()
-    const second = createRequestCounters()
+    const first = new RequestCounters()
+    const second = new RequestCounters()
+
     first.increment("provider", "read")
     const snapshot = first.snapshot()
     first.increment("provider", "read")

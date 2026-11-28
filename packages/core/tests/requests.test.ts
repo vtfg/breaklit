@@ -7,10 +7,12 @@ it("reports independent operation counts and response events without request dat
   vi.spyOn(dns, "lookup").mockImplementation(() => {
     throw new Error("Unexpected DNS lookup.")
   })
+
   const scenario = {
     id: "success-fixture",
-    createResponse: () => Response.json({ message: "private-response" }),
+    response: () => Response.json({ message: "private-response" }),
   }
+
   const first: ProviderDefinition = {
     id: "first",
     origin: "https://first.example.test",
@@ -20,6 +22,7 @@ it("reports independent operation counts and response events without request dat
       { name: "unused", method: "GET", path: "/unused", scenario },
     ],
   }
+
   const second: ProviderDefinition = {
     id: "second",
     origin: "https://second.example.test",
@@ -35,11 +38,14 @@ it("reports independent operation counts and response events without request dat
           Cookie: "session=private-cookie",
         },
       })
+
       await fetch(`${second.origin}/items`)
+
       await fetch(`${first.origin}/items`, {
         method: "POST",
         body: "private-body",
       })
+
       await fetch(`${first.origin}/items`)
     },
   })
@@ -53,6 +59,7 @@ it("reports independent operation counts and response events without request dat
       { provider: "second", operation: "read", count: 1 },
     ],
   })
+
   expect(report.requests).toEqual(
     [
       { provider: "first", operation: "read", requestNumber: 1, method: "GET" },
@@ -77,12 +84,16 @@ it("reports independent operation counts and response events without request dat
       durationMs: expect.any(Number),
     })),
   )
+
   let previousStartedAtMs = 0
+
   for (const event of report.requests) {
     expect(event.startedAtMs).toBeGreaterThanOrEqual(previousStartedAtMs)
     expect(event.durationMs).toBeGreaterThanOrEqual(0)
+
     previousStartedAtMs = event.startedAtMs
   }
+
   expect(JSON.stringify(report.requests)).not.toContain("private-")
   expect(dns.lookup).not.toHaveBeenCalled()
 })

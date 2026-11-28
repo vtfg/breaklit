@@ -1,6 +1,6 @@
 import { withHttpInterception } from "@faultkit/http"
 
-import { createRequestCounters } from "./counters"
+import { RequestCounters } from "./counters"
 import type { RequestEvent, RunOptions, RunReport } from "./types"
 
 async function run<T>({
@@ -8,11 +8,13 @@ async function run<T>({
   providers = [],
 }: RunOptions<T>): Promise<RunReport<T>> {
   const startedAt = performance.now()
-  const counters = createRequestCounters()
+  const counters = new RequestCounters()
   const requests: RequestEvent[] = []
+
   const mocks = providers.flatMap(({ id: provider, origin, operations }) =>
     operations.map(({ name: operation, method, path, scenario }) => {
       counters.register(provider, operation)
+
       return {
         method,
         url: new URL(path, origin).href,
@@ -27,10 +29,13 @@ async function run<T>({
             startedAtMs: requestStartedAt - startedAt,
             durationMs: 0,
           }
+
           requests.push(event)
+
           try {
-            const response = scenario.createResponse()
+            const response = scenario.response()
             event.status = response.status
+
             return response
           } finally {
             event.durationMs = performance.now() - requestStartedAt
@@ -39,22 +44,21 @@ async function run<T>({
       }
     }),
   )
-  const metrics = () => ({
-    counters: counters.snapshot(),
-    requests: [...requests],
-  })
 
   const executeWorkflow = async (): Promise<RunReport<T>> => {
     try {
       const value = await execute()
+
       return {
-        ...metrics(),
+        counters: counters.snapshot(),
+        requests: [...requests],
         status: "unverified",
         execution: { status: "returned", value },
       }
     } catch (error) {
       return {
-        ...metrics(),
+        counters: counters.snapshot(),
+        requests: [...requests],
         status: "failed",
         execution: { status: "threw", error },
       }

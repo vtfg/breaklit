@@ -25,16 +25,20 @@ describe("Firecrawl integration", () => {
 
     expect(report.status).toBe("failed")
     expect(report.execution.status).toBe("threw")
+
     if (report.execution.status !== "threw")
       throw new Error("Expected SDK failure.")
+
     expect(report.execution.error).toBeInstanceOf(SdkError)
     expect(report.execution.error).toMatchObject({
       status: 429,
       message: "Rate limit exceeded",
     })
+
     expect(report.counters).toEqual([
       { provider: "firecrawl", operation: "scrape", count: 1 },
     ])
+
     expect(report.requests).toEqual([
       {
         provider: "firecrawl",
@@ -47,6 +51,7 @@ describe("Firecrawl integration", () => {
         durationMs: expect.any(Number),
       },
     ])
+
     expect(dns.lookup).not.toHaveBeenCalled()
   })
 
@@ -61,6 +66,7 @@ describe("Firecrawl integration", () => {
         const response = await fetch("https://api.firecrawl.dev/v2/scrape", {
           method: "POST",
         })
+
         return {
           status: response.status,
           retryAfter: response.headers.get("retry-after"),
@@ -84,7 +90,8 @@ describe("Firecrawl integration", () => {
       timeoutMs: 1_000,
       backoffFactor: 0,
     })
-    const createResponse = vi
+
+    const response = vi
       .fn(() =>
         Response.json({
           success: true,
@@ -97,10 +104,9 @@ describe("Firecrawl integration", () => {
           { status: 502 },
         ),
       )
+
     const report = await faultkit.run({
-      providers: [
-        firecrawl({ scrape: { id: "retry-fixture", createResponse } }),
-      ],
+      providers: [firecrawl({ scrape: { id: "retry-fixture", response } })],
       execute: () => retryingClient.scrape("https://example.com"),
     })
 
@@ -111,6 +117,7 @@ describe("Firecrawl integration", () => {
       },
       counters: [{ provider: "firecrawl", operation: "scrape", count: 2 }],
     })
+
     expect(
       report.requests.map(({ requestNumber, status }) => ({
         requestNumber,
@@ -120,11 +127,13 @@ describe("Firecrawl integration", () => {
       { requestNumber: 1, status: 502 },
       { requestNumber: 2, status: 200 },
     ])
+
     expect(dns.lookup).not.toHaveBeenCalled()
   })
 
   it("reuses a provider configuration across requests and executions", async () => {
     const provider = firecrawl({ scrape: firecrawl.scrape.rateLimit() })
+
     for (let execution = 0; execution < 2; execution += 1) {
       const report = await faultkit.run({
         providers: [provider],
@@ -134,18 +143,22 @@ describe("Firecrawl integration", () => {
               client.scrape("https://example.com"),
             ).rejects.toBeInstanceOf(SdkError)
           }
+
           return "handled"
         },
       })
+
       expect(report).toMatchObject({
         status: "unverified",
         execution: { status: "returned", value: "handled" },
         counters: [{ provider: "firecrawl", operation: "scrape", count: 2 }],
       })
+
       expect(report.requests.map(({ requestNumber }) => requestNumber)).toEqual(
         [1, 2],
       )
     }
+
     expect(dns.lookup).not.toHaveBeenCalled()
   })
 
@@ -170,6 +183,7 @@ describe("Firecrawl integration", () => {
         })),
       },
     })
+
     expect(report.requests.map(({ requestNumber }) => requestNumber)).toEqual([
       1, 2, 3, 4,
     ])
@@ -188,26 +202,31 @@ describe("Firecrawl integration", () => {
         },
       }),
     ).rejects.toMatchObject({ code: "UNMATCHED_REQUEST" })
+
     expect(dns.lookup).not.toHaveBeenCalled()
   })
 
   it("preserves the original thrown value and cleans up interception", async () => {
     const originalFetch = globalThis.fetch
     const error = new Error("Workflow failed")
+
     const report = await faultkit.run({
       providers: [firecrawl({ scrape: firecrawl.scrape.rateLimit() })],
       execute: async () => {
         throw error
       },
     })
+
     expect(report).toEqual({
       status: "failed",
       execution: { status: "threw", error },
       counters: [{ provider: "firecrawl", operation: "scrape", count: 0 }],
       requests: [],
     })
+
     if (report.execution.status !== "threw")
       throw new Error("Expected workflow failure.")
+
     expect(report.execution.error).toBe(error)
     expect(globalThis.fetch).toBe(originalFetch)
   })
@@ -225,6 +244,7 @@ describe("Firecrawl integration", () => {
         counters: [{ provider: "firecrawl", operation: "scrape", count: 1 }],
       }),
     )
+
     expect(dns.lookup).not.toHaveBeenCalled()
   })
 })

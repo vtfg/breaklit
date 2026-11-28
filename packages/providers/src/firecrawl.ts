@@ -9,25 +9,30 @@ export interface FirecrawlOptions {
 }
 
 /** https://docs.firecrawl.dev/api-reference/errors — HTTP 429 and Retry-After. */
-function rateLimit({ retryAfterSeconds = 1 }: RateLimitOptions = {}): Scenario {
-  if (!Number.isSafeInteger(retryAfterSeconds) || retryAfterSeconds < 0) {
-    throw new TypeError("retryAfterSeconds must be a nonnegative integer.")
+class FirecrawlRateLimitScenario implements Scenario {
+  readonly id = "rate-limit"
+  private readonly retryAfterSeconds: number
+
+  constructor({ retryAfterSeconds = 1 }: RateLimitOptions = {}) {
+    if (!Number.isSafeInteger(retryAfterSeconds) || retryAfterSeconds < 0) {
+      throw new TypeError("retryAfterSeconds must be a nonnegative integer.")
+    }
+
+    this.retryAfterSeconds = retryAfterSeconds
   }
 
-  return {
-    id: "rate-limit",
-    createResponse: () =>
-      Response.json(
-        { success: false, error: "Rate limit exceeded" },
-        {
-          status: 429,
-          headers: { "Retry-After": String(retryAfterSeconds) },
-        },
-      ),
+  response(): Response {
+    return Response.json(
+      { success: false, error: "Rate limit exceeded" },
+      {
+        status: 429,
+        headers: { "Retry-After": String(this.retryAfterSeconds) },
+      },
+    )
   }
 }
 
-function createFirecrawl({ scrape }: FirecrawlOptions): ProviderDefinition {
+export function firecrawl({ scrape }: FirecrawlOptions): ProviderDefinition {
   return {
     id: "firecrawl",
     origin: "https://api.firecrawl.dev",
@@ -37,6 +42,8 @@ function createFirecrawl({ scrape }: FirecrawlOptions): ProviderDefinition {
   }
 }
 
-export const firecrawl = Object.assign(createFirecrawl, {
-  scrape: { rateLimit },
-})
+firecrawl.scrape = {
+  rateLimit(options: RateLimitOptions = {}): Scenario {
+    return new FirecrawlRateLimitScenario(options)
+  },
+}

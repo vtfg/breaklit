@@ -1,6 +1,6 @@
 export interface Scenario {
   id: string
-  createResponse: () => Response
+  response(): Response
 }
 
 export interface ProviderOperation {
