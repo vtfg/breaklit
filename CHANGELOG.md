@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.1.0 — Unreleased
+## 0.1.0 — 2026-11-28
 
-First release candidate for the Firecrawl scrape testing workflow.
+First release for the Firecrawl scrape testing workflow.
 
 - Run arbitrary asynchronous workflows with typed results and original errors.
 - Inject rate limits, server errors, network failures, malformed JSON, and
@@ -18,5 +18,5 @@ First release candidate for the Firecrawl scrape testing workflow.
 - Provide ESM/CommonJS packages and declarations for Node.js 26.13.1 or newer.
 
 Compatibility is verified with Firecrawl 4.57.0 and MSW 3.0.8. See the
-[usage guide](README.md) for scenario configuration, replay requirements, data
+[usage guide](https://github.com/vtfg/faultkit#readme) for scenario configuration, replay requirements, data
 handling, and transport/cancellation boundaries.

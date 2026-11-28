@@ -9,6 +9,22 @@ with your existing agent function and the real provider SDK.
 The current adapter supports Firecrawl's `scrape` operation. Successful responses
 come from local fixtures; matching requests never fall through to Firecrawl.
 
+## Installation
+
+Use Node.js 26.13.1 or newer. Install FaultKit as a development dependency:
+
+```sh
+npm install --save-dev @faultkit/core@0.1.0 @faultkit/providers@0.1.0
+```
+
+The Firecrawl example below uses the official SDK, verified at version 4.57.0:
+
+```sh
+npm install firecrawl@4.57.0
+```
+
+`@faultkit/http` is installed automatically as a dependency.
+
 ## Run the example
 
 Use Node.js 26.13.1 or newer. To reproduce the repository's environment, install
@@ -32,7 +48,8 @@ intentional; the demonstration command itself completes normally.
 
 ## Minimal test
 
-The built packages in this checkout provide the following API:
+After installing the packages above, save this as `faultkit.mjs` and run
+`node faultkit.mjs`. It uses a placeholder API key and needs no live credentials:
 
 ```ts
 import { faultkit, Reporter } from "@faultkit/core"
@@ -304,6 +321,8 @@ install their matching tarballs together when testing a release candidate outsid
 this checkout. This command prepares local artifacts without publishing them.
 
 Release notes are maintained in [CHANGELOG.md](CHANGELOG.md).
+After publishing the matching npm packages, pushing a `v<version>` tag creates a
+GitHub release using that version's dated changelog entry.
 
 ## License
 
