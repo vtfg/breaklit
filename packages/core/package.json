@@ -7,6 +7,7 @@
   "types": "./dist/main.d.ts",
   "exports": {
     ".": {
+      "@faultkit/source": "./src/main.ts",
       "import": {
         "types": "./dist/main.d.ts",
         "default": "./dist/main.js"
@@ -27,6 +28,9 @@
     "build": "tsup --config ../../tsup.config.ts",
     "dev": "tsup --config ../../tsup.config.ts --watch",
     "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@faultkit/http": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "26.6.11",

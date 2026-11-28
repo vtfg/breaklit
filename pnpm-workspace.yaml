@@ -11,3 +11,4 @@ overrides:
   "tsup@9.0.0>typescript:peer": "-"
 minimumReleaseAgeExclude:
   - "@types/node@26.6.11"
+  - firecrawl@4.57.0

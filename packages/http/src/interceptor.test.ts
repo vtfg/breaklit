@@ -1,0 +1,226 @@
+import assert from "node:assert/strict"
+import dns from "node:dns"
+import { createServer } from "node:http"
+import https from "node:https"
+import { describe, expect, it, vi } from "vitest"
+
+import { HttpInterceptionError, withHttpInterception } from "./interceptor"
+
+const apiOrigin = "https://api.example.test"
+const endpoint = `${apiOrigin}/items`
+
+function mockEndpoint() {
+  return {
+    method: "POST",
+    url: endpoint,
+    respond: () =>
+      Response.json(
+        { message: "Mock response" },
+        { headers: { "x-fixture": "local" } },
+      ),
+  }
+}
+
+function forbidNetwork() {
+  return vi.spyOn(dns, "lookup").mockImplementation(() => {
+    throw new Error("Unexpected DNS lookup during an intercepted request.")
+  })
+}
+
+describe("HTTP interception", () => {
+  it("matches requests with query strings and preserves mock headers", async () => {
+    const network = forbidNetwork()
+    await withHttpInterception(
+      { protectedOrigins: [apiOrigin], mocks: [mockEndpoint()] },
+      async () => {
+        const response = await fetch(`${endpoint}?trace=private`, {
+          method: "POST",
+        })
+        expect(response.status).toBe(200)
+        expect(response.headers.get("x-fixture")).toBe("local")
+        await expect(response.json()).resolves.toEqual({
+          message: "Mock response",
+        })
+      },
+    )
+    expect(network).not.toHaveBeenCalled()
+  })
+
+  it("intercepts native node:https requests", async () => {
+    const network = forbidNetwork()
+    await withHttpInterception(
+      { protectedOrigins: [apiOrigin], mocks: [mockEndpoint()] },
+      async () => {
+        const status = await new Promise<number | undefined>(
+          (resolve, reject) => {
+            const request = https.request(
+              endpoint,
+              { method: "POST" },
+              (response) => {
+                response.resume()
+                response.on("end", () => resolve(response.statusCode))
+              },
+            )
+            request.on("error", reject)
+            request.setTimeout(1_000, () =>
+              request.destroy(new Error("Mocked HTTPS request timed out.")),
+            )
+            request.end()
+          },
+        )
+        expect(status).toBe(200)
+      },
+    )
+    expect(network).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { method: "GET", path: "/items" },
+    { method: "POST", path: "/unknown" },
+    { method: "POST", path: "/v1/items" },
+  ])(
+    "blocks unmatched $method $path even if the workflow catches it",
+    async ({ method, path }) => {
+      const network = forbidNetwork()
+      await expect(
+        withHttpInterception(
+          { protectedOrigins: [apiOrigin], mocks: [mockEndpoint()] },
+          async () => {
+            await expect(
+              fetch(`${apiOrigin}${path}`, { method }),
+            ).rejects.toThrow()
+          },
+        ),
+      ).rejects.toMatchObject({ code: "UNMATCHED_REQUEST" })
+      expect(network).not.toHaveBeenCalled()
+    },
+  )
+
+  it("blocks a throwing mock instead of leaking to the network", async () => {
+    const network = forbidNetwork()
+    await expect(
+      withHttpInterception(
+        {
+          protectedOrigins: [apiOrigin],
+          mocks: [
+            {
+              ...mockEndpoint(),
+              respond: () => {
+                throw new Error("Broken fixture")
+              },
+            },
+          ],
+        },
+        async () => {
+          await expect(fetch(endpoint, { method: "POST" })).rejects.toThrow()
+        },
+      ),
+    ).rejects.toMatchObject({ code: "MOCK_RESPONSE_FAILED" })
+    expect(network).not.toHaveBeenCalled()
+  })
+
+  it("restores patched transports when the callback fails", async () => {
+    const originalFetch = globalThis.fetch
+    const error = new Error("Workflow failed")
+    await expect(
+      withHttpInterception(
+        { protectedOrigins: [apiOrigin], mocks: [mockEndpoint()] },
+        async () => {
+          throw error
+        },
+      ),
+    ).rejects.toBe(error)
+    expect(globalThis.fetch).toBe(originalFetch)
+
+    await expect(
+      withHttpInterception(
+        { protectedOrigins: [apiOrigin], mocks: [] },
+        async () => "next execution",
+      ),
+    ).resolves.toBe("next execution")
+  })
+
+  it("fails closed when a mock produces no Response", async () => {
+    const network = forbidNetwork()
+    await expect(
+      withHttpInterception(
+        {
+          protectedOrigins: [apiOrigin],
+          mocks: [
+            { ...mockEndpoint(), respond: async () => undefined as never },
+          ],
+        },
+        async () => {
+          await expect(fetch(endpoint, { method: "POST" })).rejects.toThrow()
+        },
+      ),
+    ).rejects.toMatchObject({ code: "MOCK_RESPONSE_FAILED" })
+    expect(network).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { protectedOrigins: [], mocks: [] },
+    { protectedOrigins: [`${apiOrigin}/path`], mocks: [] },
+    {
+      protectedOrigins: [apiOrigin],
+      mocks: [{ ...mockEndpoint(), url: "https://other.example/items" }],
+    },
+  ])(
+    "rejects unsafe mock configuration before executing the workflow",
+    async (options) => {
+      const execute = vi.fn(async () => undefined)
+      await expect(
+        withHttpInterception(options, execute),
+      ).rejects.toBeInstanceOf(TypeError)
+      expect(execute).not.toHaveBeenCalled()
+    },
+  )
+
+  it("rejects overlapping sessions without disrupting the outer session", async () => {
+    const network = forbidNetwork()
+    const options = { protectedOrigins: [apiOrigin], mocks: [mockEndpoint()] }
+    await withHttpInterception(options, async () => {
+      await expect(
+        withHttpInterception(options, async () => undefined),
+      ).rejects.toThrow("sequentially")
+      expect((await fetch(endpoint, { method: "POST" })).status).toBe(200)
+    })
+    expect(network).not.toHaveBeenCalled()
+  })
+
+  it("leaves unrelated origins usable and restores protected-origin networking after cleanup", async () => {
+    let realRequests = 0
+    const server = createServer((_request, response) => {
+      realRequests += 1
+      response.end("local response")
+    })
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+    const address = server.address()
+    assert.ok(address && typeof address !== "string")
+    const localOrigin = `http://127.0.0.1:${address.port}`
+
+    try {
+      await withHttpInterception(
+        { protectedOrigins: [apiOrigin], mocks: [] },
+        async () => {
+          expect(await (await fetch(localOrigin)).text()).toBe("local response")
+        },
+      )
+      await expect(
+        withHttpInterception(
+          { protectedOrigins: [localOrigin], mocks: [] },
+          async () => {
+            await fetch(localOrigin)
+          },
+        ),
+      ).rejects.toBeInstanceOf(HttpInterceptionError)
+      expect(realRequests).toBe(1)
+      expect(await (await fetch(localOrigin)).text()).toBe("local response")
+      expect(realRequests).toBe(2)
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      )
+    }
+  })
+})

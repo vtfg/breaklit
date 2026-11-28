@@ -1,1 +1,6 @@
-console.log("@faultkit/http")
+export {
+  HttpInterceptionError,
+  type HttpInterceptionOptions,
+  type HttpMock,
+  withHttpInterception,
+} from "./interceptor"

@@ -20,16 +20,21 @@ nvm install
 nvm use
 npm install --global pnpm@12.23.0
 pnpm install
-pnpm build
+pnpm test
 ```
 
 Node.js is pinned in `.nvmrc`, and pnpm is pinned in `package.json`.
 
-| Command | Purpose |
-| --- | --- |
-| `pnpm build` | Build all libraries with tsup through Turborepo |
-| `pnpm dev` | Watch and rebuild all libraries |
-| `pnpm typecheck` | Check all library types |
-| `pnpm lint` | Run the root Biome lint rules |
-| `pnpm format` | Format supported files with Biome |
-| `pnpm check` | Check formatting, lint rules, and import organization |
+| Command                  | Purpose                                               |
+| ------------------------ | ----------------------------------------------------- |
+| `pnpm build`             | Build all libraries with tsup through Turborepo       |
+| `pnpm dev`               | Watch and rebuild all libraries                       |
+| `pnpm typecheck`         | Check library and integration test types              |
+| `pnpm lint`              | Run the root Biome lint rules                         |
+| `pnpm format`            | Format supported files with Biome                     |
+| `pnpm check`             | Check formatting, lint rules, and import organization |
+| `pnpm test`              | Run source tests without building                     |
+| `pnpm demo:interception` | Demonstrate a simulated Firecrawl rate-limit failure  |
+
+The interception demo uses the official Firecrawl SDK with a placeholder key and a
+local mocked response.

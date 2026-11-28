@@ -9,16 +9,22 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
-    "typecheck": "turbo run typecheck",
+    "typecheck": "turbo run typecheck && tsc --project tests",
     "lint": "biome lint .",
     "format": "biome format --write .",
-    "check": "biome check ."
+    "check": "biome check .",
+    "test": "vitest run"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
+    "@faultkit/core": "workspace:*",
+    "@faultkit/http": "workspace:*",
+    "@faultkit/providers": "workspace:*",
     "@types/node": "26.6.11",
+    "firecrawl": "4.57.0",
     "tsup": "9.0.0",
     "turbo": "2.11.13",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
   }
 }
