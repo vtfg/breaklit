@@ -13,6 +13,7 @@
     "lint": "biome lint .",
     "format": "biome format --write .",
     "check": "biome check .",
+    "check:packages": "pnpm -r exec publint --pack pnpm --strict",
     "test": "vitest run"
   },
   "devDependencies": {
@@ -22,6 +23,7 @@
     "@faultkit/providers": "workspace:*",
     "@types/node": "26.6.11",
     "firecrawl": "4.57.0",
+    "publint": "0.3.25",
     "tsup": "9.0.0",
     "turbo": "2.11.13",
     "typescript": "7.0.2",
