@@ -1,7 +1,11 @@
+import dns from "node:dns"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { describe, expect, it } from "vitest"
+import { setImmediate as nextTurn } from "node:timers/promises"
+import { faultkit, Reporter } from "@faultkit/core"
+import { Firecrawl, SdkError } from "firecrawl"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { firecrawl } from "../src/firecrawl"
 
@@ -140,6 +144,264 @@ describe("Firecrawl scenarios", () => {
       ).toThrow()
     } finally {
       rmSync(directory, { recursive: true, force: true })
+    }
+  })
+})
+
+describe("Firecrawl SDK integration", () => {
+  const client = new Firecrawl({
+    apiKey: "api-key-goes-here",
+    apiUrl: "https://api.firecrawl.dev",
+    timeoutMs: 1_000,
+  })
+
+  beforeEach(() => {
+    vi.spyOn(dns, "lookup").mockImplementation(() => {
+      throw new Error("Unexpected DNS lookup.")
+    })
+  })
+
+  it("consumes sequence steps for SDK-generated retries", async () => {
+    const retryingClient = new Firecrawl({
+      apiKey: "api-key-goes-here",
+      apiUrl: "https://api.firecrawl.dev",
+      timeoutMs: 1_000,
+      backoffFactor: 0,
+    })
+
+    const report = await faultkit.run({
+      providers: [
+        firecrawl({
+          scrape: firecrawl.scrape.sequence(["bad-gateway", "success"], {
+            successFixture: { markdown: "# Local fixture" },
+          }),
+        }),
+      ],
+      execute: () => retryingClient.scrape("https://example.com"),
+      requiredFaults: [
+        {
+          provider: "firecrawl",
+          operation: "scrape",
+          fault: "bad-gateway",
+          number: 1,
+        },
+      ],
+      assertions: {
+        "recovers the page": ({ execution }) =>
+          execution.status === "returned" &&
+          execution.value.markdown === "# Local fixture",
+        "retries once": ({ counters }) => counters[0]?.count === 2,
+      },
+    })
+
+    expect(report).toMatchObject({
+      status: "passed",
+      execution: {
+        status: "returned",
+        value: { markdown: "# Local fixture" },
+      },
+      counters: [{ provider: "firecrawl", operation: "scrape", count: 2 }],
+      coverage: {
+        requirements: [
+          { fault: "bad-gateway", number: 1, status: "exercised" },
+        ],
+        operations: [
+          {
+            faults: [
+              { fault: "rate-limit", status: "not-scheduled", numbers: [] },
+              { fault: "server-error", status: "not-scheduled", numbers: [] },
+              { fault: "bad-gateway", status: "exercised", numbers: [1] },
+              { fault: "network-error", status: "not-scheduled", numbers: [] },
+              {
+                fault: "malformed-response",
+                status: "not-scheduled",
+                numbers: [],
+              },
+              {
+                fault: "incomplete-response",
+                status: "not-scheduled",
+                numbers: [],
+              },
+            ],
+            steps: [
+              { number: 1, outcome: "bad-gateway", status: "exercised" },
+              { number: 2, outcome: "success", status: "exercised" },
+            ],
+          },
+        ],
+      },
+    })
+
+    expect(
+      report.requests.map(({ number, outcome, status }) => ({
+        number,
+        outcome,
+        status,
+      })),
+    ).toEqual([
+      { number: 1, outcome: "bad-gateway", status: 502 },
+      { number: 2, outcome: "success", status: 200 },
+    ])
+
+    expect(dns.lookup).not.toHaveBeenCalled()
+  })
+
+  it("recovers from network, malformed, and incomplete responses through the real SDK", async () => {
+    const outcomes: unknown[] = []
+    const originalFetch = globalThis.fetch
+
+    async function agent() {
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        try {
+          const page = await client.scrape("https://example.com")
+          outcomes.push(page)
+
+          if (page.markdown) return page
+        } catch (error) {
+          if (!(error instanceof SdkError)) throw error
+          outcomes.push(error)
+        }
+      }
+
+      throw new Error("No usable page was returned.")
+    }
+
+    const report = await faultkit.run({
+      providers: [
+        firecrawl({
+          scrape: firecrawl.scrape.sequence(
+            [
+              "network-error",
+              "malformed-response",
+              "incomplete-response",
+              "success",
+            ],
+            { successFixture: { markdown: "# Recovered" } },
+          ),
+        }),
+      ],
+      execute: () => agent(),
+      requiredFaults: [
+        "network-error",
+        "malformed-response",
+        "incomplete-response",
+      ].map((fault) => ({
+        provider: "firecrawl",
+        operation: "scrape",
+        fault,
+      })),
+      assertions: {
+        "returns usable content": ({ execution }) =>
+          execution.status === "returned" &&
+          execution.value.markdown === "# Recovered",
+      },
+    })
+
+    expect(report.status).toBe("passed")
+    expect(outcomes[0]).toBeInstanceOf(SdkError)
+    expect(outcomes[0]).toMatchObject({ status: undefined })
+    expect(outcomes[1]).toBeInstanceOf(SdkError)
+    expect(outcomes[1]).toMatchObject({ status: 200 })
+    expect(outcomes[2]).toEqual({})
+    expect(outcomes[3]).toEqual({ markdown: "# Recovered" })
+    expect(
+      report.requests.map(
+        ({ number, outcome, transport, status, injected }) => ({
+          number,
+          outcome,
+          transport,
+          status,
+          injected,
+        }),
+      ),
+    ).toEqual([
+      {
+        number: 1,
+        outcome: "network-error",
+        transport: "network-error",
+        status: undefined,
+        injected: true,
+      },
+      {
+        number: 2,
+        outcome: "malformed-response",
+        transport: undefined,
+        status: 200,
+        injected: true,
+      },
+      {
+        number: 3,
+        outcome: "incomplete-response",
+        transport: undefined,
+        status: 200,
+        injected: true,
+      },
+      {
+        number: 4,
+        outcome: "success",
+        transport: undefined,
+        status: 200,
+        injected: true,
+      },
+    ])
+    expect(report.requests[0]).not.toHaveProperty("status")
+    expect(
+      report.coverage.requirements.every(
+        ({ status }) => status === "exercised",
+      ),
+    ).toBe(true)
+    expect(new Reporter(report).text()).toContain(
+      "network-error → network-error (injected",
+    )
+    expect(globalThis.fetch).toBe(originalFetch)
+    expect(dns.lookup).not.toHaveBeenCalled()
+  })
+
+  it("keeps SDK retries blocked after the run deadline until the SDK call settles", async () => {
+    const originalFetch = globalThis.fetch
+    const settled = Promise.withResolvers<void>()
+
+    try {
+      const report = await faultkit.run({
+        timeoutMs: 100,
+        providers: [
+          firecrawl({
+            scrape: firecrawl.scrape.sequence(["bad-gateway", "success"]),
+          }),
+        ],
+        execute: async () => {
+          try {
+            return await client.scrape("https://example.com")
+          } finally {
+            settled.resolve()
+          }
+        },
+      })
+
+      expect(report).toMatchObject({
+        status: "failed",
+        execution: { status: "pending" },
+        timeout: { code: "EXECUTION_TIMEOUT", timeoutMs: 100 },
+        counters: [{ provider: "firecrawl", operation: "scrape", count: 1 }],
+        requests: [
+          expect.objectContaining({
+            number: 1,
+            status: 502,
+            outcome: "bad-gateway",
+          }),
+        ],
+      })
+      const snapshot = JSON.stringify(report)
+
+      await settled.promise
+      await nextTurn()
+
+      expect(JSON.stringify(report)).toBe(snapshot)
+      expect(globalThis.fetch).toBe(originalFetch)
+      expect(dns.lookup).not.toHaveBeenCalled()
+    } finally {
+      await settled.promise
+      await nextTurn()
     }
   })
 })

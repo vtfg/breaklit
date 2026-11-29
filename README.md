@@ -17,7 +17,7 @@ Use Node.js 26.13.1 or newer. Install FaultKit as a development dependency:
 npm install --save-dev @faultkit/core@0.1.0 @faultkit/providers@0.1.0
 ```
 
-The Firecrawl example below uses the official SDK, verified at version 4.57.0:
+The minimal test below uses the official Firecrawl SDK, verified at version 4.57.0:
 
 ```sh
 npm install firecrawl@4.57.0
@@ -25,10 +25,18 @@ npm install firecrawl@4.57.0
 
 `@faultkit/http` is installed automatically as a dependency.
 
-## Run the example
+## Agent examples
 
-Use Node.js 26.13.1 or newer. To reproduce the repository's environment, install
-[nvm](https://github.com/nvm-sh/nvm), then run:
+Examples are complete projects organized by use case. Each declares its own
+providers, framework, dependencies, scripts, and TypeScript configuration. Future
+examples can use different workflows, Vercel AI SDK, Mastra, or standalone
+endpoints.
+
+| Example                                                         | Workflow                                                                                     | Framework and providers                                                    |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| [Product announcement](examples/product-announcement/README.md) | Read a product page, generate launch copy, and test publication behavior under API failures. | Vercel AI SDK, live OpenAI inference, simulated Firecrawl, local mock CMS. |
+
+To set up the checkout with its pinned environment:
 
 ```sh
 git clone https://github.com/vtfg/faultkit.git
@@ -37,14 +45,11 @@ nvm install
 nvm use
 npm install --global pnpm@12.23.0
 pnpm install --frozen-lockfile
-pnpm demo:firecrawl
 ```
 
-The demo builds the packages and runs [examples/firecrawl.ts](examples/firecrawl.ts)
-with the official Firecrawl SDK and a placeholder API key. It prints four reports:
-a failed workflow, recovery with bounded retries, replay of that recovery using
-seed `42`, and a retry loop stopped by its request budget. The failed reports are
-intentional; the demonstration command itself completes normally.
+Follow the example's README to configure its local `.env`, build the libraries,
+and run `pnpm start` inside the example project. The live agent incurs inference
+charges. Its tests run offline without credentials.
 
 ## Minimal test
 
@@ -57,7 +62,7 @@ import { firecrawl } from "@faultkit/providers"
 import { Firecrawl, SdkError } from "firecrawl"
 
 async function agent() {
-  const client = new Firecrawl({ apiKey: "fc-faultkit-demo-placeholder" })
+  const client = new Firecrawl({ apiKey: "api-key-goes-here" })
 
   try {
     const page = await client.scrape("https://example.com", {
@@ -295,7 +300,6 @@ installation steps above:
 
 | Command               | Purpose                                               |
 | --------------------- | ----------------------------------------------------- |
-| `pnpm demo:firecrawl` | Build and run the offline Firecrawl demonstration     |
 | `pnpm build`          | Build all libraries with tsup through Turborepo       |
 | `pnpm dev`            | Watch and rebuild all libraries                       |
 | `pnpm typecheck`      | Check library and integration test types              |
@@ -308,7 +312,8 @@ installation steps above:
 
 CI runs a frozen install, Biome, type checks, source tests, builds, and strict
 publint checks on pull requests and pushes to main. Package tests live beside
-their libraries in `tests/`; root tests cover SDK integration. To contribute, add
+their libraries in `tests/`, including provider SDK integration tests. Example
+tests live inside their projects, with their dependencies declared locally. To contribute, add
 behavior tests at the relevant boundary and run these checks before submitting a
 pull request. Runtime dependencies stay independent of provider SDKs and agent
 frameworks.

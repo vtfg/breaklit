@@ -9,22 +9,17 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
-    "demo:firecrawl": "pnpm build && node examples/firecrawl.ts",
-    "typecheck": "turbo run typecheck && tsc --project tests",
+    "typecheck": "turbo run typecheck",
     "lint": "biome lint .",
     "format": "biome format --write .",
     "check": "biome check .",
-    "check:packages": "pnpm -r exec publint --pack pnpm --strict",
+    "check:packages": "pnpm --filter './packages/*' -r exec publint --pack pnpm --strict",
     "test": "vitest run",
-    "pack:release": "pnpm build && pnpm check:packages && pnpm -r pack --pack-destination artifacts"
+    "pack:release": "pnpm build && pnpm check:packages && pnpm --filter './packages/*' -r pack --pack-destination artifacts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
-    "@faultkit/core": "workspace:*",
-    "@faultkit/http": "workspace:*",
-    "@faultkit/providers": "workspace:*",
     "@types/node": "26.6.11",
-    "firecrawl": "4.57.0",
     "publint": "0.3.25",
     "tsup": "9.0.0",
     "turbo": "2.11.13",

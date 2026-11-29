@@ -36,8 +36,10 @@
   },
   "devDependencies": {
     "@types/node": "26.6.11",
+    "firecrawl": "4.57.0",
     "tsup": "9.0.0",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
   },
   "repository": {
     "type": "git",
