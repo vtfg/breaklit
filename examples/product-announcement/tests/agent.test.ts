@@ -80,6 +80,14 @@ describe("Live content-agent example integration", () => {
         report.requests.every((request) => request.injected),
       ),
     ).toBe(true)
+    expect(reports[0]?.logs.map((event) => event.name)).toEqual([
+      "product.verified",
+      "post.publish.attempt",
+      "post.published",
+    ])
+    expect(reports.slice(1).every((report) => report.logs.length === 0)).toBe(
+      true,
+    )
     expect(reports[0]?.execution).toMatchObject({
       status: "returned",
       value: {
@@ -157,6 +165,16 @@ describe("Live content-agent example integration", () => {
         status: "returned",
         value: { publications: [{ accepted: false }] },
       })
+      expect(report.logs.map((event) => event.name)).toEqual([
+        "post.publish.attempt",
+        "post.publish.rejected",
+      ])
+      expect(report.assertions).toContainEqual(
+        expect.objectContaining({
+          name: "observes the expected publication attempts",
+          status: "failed",
+        }),
+      )
       expect(report.assertions).toContainEqual(
         expect.objectContaining({
           name: "follows the publication contract",

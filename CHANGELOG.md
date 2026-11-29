@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Add lightweight application logging through `@faultkit/instrumentation` and
+  `faultkit.log()`, with isolated run contexts, metadata controls, and capture limits.
+- Expose ordered logs in assertions and reports, and verify publication milestones
+  in the live product-announcement agent.
+
 ## 0.1.0 — 2026-11-28
 
 First release for the Firecrawl scrape testing workflow.

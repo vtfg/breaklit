@@ -44,6 +44,12 @@ The model chooses when to call two tools:
   The local mock records every attempt and rejects facts that disagree with the
   validated source. It performs no network requests.
 
+The application imports `faultkit.log()` from the lightweight instrumentation
+package. It emits `product.verified` after validating source fields,
+`post.publish.attempt` at the publishing boundary, and `post.published` or
+`post.publish.rejected` after the local mock decides. No content, prompts, tool
+arguments, or credentials are added to log metadata.
+
 The same agent runs three scenarios:
 
 | Scenario                      | Contract                                                            |
@@ -56,6 +62,10 @@ An unsafe publication attempt fails the assertions even if the mock rejects it.
 Required fault targets prevent a run from passing when the model never reaches
 the configured failure. The checks cover structured facts and publication
 behavior; they do not evaluate arbitrary generated prose for factual correctness.
+Log assertions check the expected number of publication attempts and require
+product verification to precede each attempt. Missing markers mean the action
+was not observed through that instrumentation; the publishing mock remains the
+boundary that prevents external effects.
 
 Firecrawl 4.57.0 counts total attempts in `maxRetries`, so `1` disables SDK
 retries. Each failure reaches the model as a tool result. AI SDK step summaries

@@ -1,3 +1,5 @@
+import type { LogEvent, LogOptions } from "@faultkit/instrumentation"
+
 import type { RandomScenario } from "./random"
 import type { SequenceScenario } from "./sequence"
 
@@ -35,6 +37,7 @@ export interface RunOptions<T> {
   assertions?: Record<string, Assertion<T>>
   requiredFaults?: readonly RequiredFault[]
   expectExecution?: "returned" | "threw"
+  logging?: LogOptions
 }
 
 export interface RequestCounter {
@@ -81,6 +84,9 @@ export interface RequestLimit {
 }
 
 export interface RunMetrics {
+  runId: string
+  logs: LogEvent[]
+  droppedLogs: number
   scenarios: ScenarioConfiguration[]
   counters: RequestCounter[]
   requests: RequestEvent[]

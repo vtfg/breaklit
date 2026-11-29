@@ -200,7 +200,8 @@ configured; changing the source object or file later does not change a run.
 ## Assertions and results
 
 Named `assertions` receive `execution`, `counters`, `requests`, `scenarios`,
-`coverage`, and the run's abort `signal`. A check passes by returning `true` or
+`coverage`, `logs`, `droppedLogs`, `runId`, and the run's abort `signal`.
+A check passes by returning `true` or
 completing without throwing, including ordinary Node assertion functions. A false
 return, throw, or rejection fails it. Checks run sequentially and continue after
 individual assertion failures.
@@ -222,6 +223,48 @@ operations. Add `number` to require injection at a particular operation request
 position. A missing required fault fails even if output checks pass; fulfilled
 requirements alone do not prove workflow correctness.
 
+## Application logs (unreleased)
+
+The development checkout adds a small `@faultkit/instrumentation` package for
+application milestones. It has no runtime package dependencies and is separate
+from the testing engine. This API is not in the published 0.1.0 release.
+
+```ts
+import { faultkit } from "@faultkit/instrumentation"
+
+async function publishPost() {
+  faultkit.log("post.publish.attempt")
+}
+```
+
+Logging is synchronous and does nothing outside an active workflow. The core
+runner also exposes `faultkit.log()`. Existing assertions can inspect ordered
+`logs`, for example:
+
+```ts
+"does not attempt publication": ({ logs }) =>
+  !logs.some((event) => event.name === "post.publish.attempt")
+```
+
+Events have a run ID, per-run log sequence, timestamp, and elapsed time. Request
+numbers and log sequences describe different observations. Capture ends when
+the workflow settles or times out; late detached work and assertion-generated
+events cannot alter the captured log. Concurrent non-intercepted runs have
+separate contexts; overlapping HTTP interception remains unsupported.
+
+Metadata is excluded by default. Set `logging.metadataKeys` to permit specific
+flat primitive fields, and `logging.redactKeys` to redact additional field names.
+Sensitive field names are always redacted. The defaults retain up to 1,000
+events with at most 2,048 UTF-8 bytes of metadata per event; oversized metadata
+is omitted. Any dropped events fail the run because absence assertions cannot
+verify incomplete capture. The [instrumentation guide](packages/instrumentation/README.md)
+documents the options and supported values.
+
+Place markers at the real application boundary and keep consequential tools
+mocked or isolated. An absent marker establishes that it was not observed;
+it does not prove that uninstrumented actions could not occur. Event order
+does not establish causality between concurrent tasks.
+
 ## Reports and coverage
 
 `new Reporter(report).text()` produces console-ready text. `.json()` produces
@@ -231,6 +274,8 @@ unverified is `2`.
 
 Reports include the run name and duration, scenario settings and seeds, operation
 counters, a request timeline, assertion results, and fault/sequence coverage.
+Development reports also include `runId`, application `logs`, and `droppedLogs`,
+with separate application-log labels in terminal output.
 Coverage distinguishes `exercised`, `not-reached`, `not-scheduled`, and
 `budget-exceeded`. Configuring a fault does not count as injecting it.
 
@@ -307,7 +352,7 @@ installation steps above:
 | `pnpm format`         | Format supported files with Biome                     |
 | `pnpm check`          | Check formatting, lint rules, and import organization |
 | `pnpm check:packages` | Validate package exports and contents after building  |
-| `pnpm pack:release`   | Build, validate, and pack all three release libraries |
+| `pnpm pack:release`   | Build, validate, and pack all release libraries       |
 | `pnpm test`           | Run source tests without building                     |
 
 CI runs a frozen install, Biome, type checks, source tests, builds, and strict
@@ -321,9 +366,11 @@ frameworks.
 ## Release preparation
 
 `pnpm pack:release` writes the `0.1.0` tarballs to `artifacts/` after building and
-validating them. The core, HTTP, and providers packages use the same version;
+validating them. Core, HTTP, instrumentation, and providers use the same version;
 install their matching tarballs together when testing a release candidate outside
 this checkout. This command prepares local artifacts without publishing them.
+Instrumentation and the new logging API remain unreleased; the next release
+must use a new version for packages already published at 0.1.0.
 
 Release notes are maintained in [CHANGELOG.md](CHANGELOG.md).
 After publishing the matching npm packages, pushing a `v<version>` tag creates a

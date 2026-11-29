@@ -13,6 +13,7 @@
   "dependencies": {
     "@ai-sdk/openai": "4.0.125",
     "@faultkit/core": "workspace:*",
+    "@faultkit/instrumentation": "workspace:*",
     "@faultkit/providers": "workspace:*",
     "ai": "7.0.184",
     "firecrawl": "4.57.0",

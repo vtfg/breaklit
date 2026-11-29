@@ -1,3 +1,5 @@
+export type { LogData, LogEvent, LogOptions } from "@faultkit/instrumentation"
+
 export { RequestLimitError, RunTimeoutError } from "./limits"
 export {
   type RandomOptions,

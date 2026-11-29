@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises"
 import { createOpenAI } from "@ai-sdk/openai"
 import { faultkit, Reporter } from "@faultkit/core"
+import { faultkit as instrumentation } from "@faultkit/instrumentation"
 import { firecrawl } from "@faultkit/providers"
 import { generateText, isStepCount, type LanguageModel, tool } from "ai"
 import { Firecrawl, SdkError } from "firecrawl"
@@ -61,6 +62,7 @@ export async function agent(model: LanguageModel, signal: AbortSignal) {
             if (!name || !feature) return { status: "incomplete" as const }
 
             source = { name, feature }
+            instrumentation.log("product.verified")
 
             return { status: "verified" as const, product: source }
           } catch (error) {
@@ -80,10 +82,14 @@ export async function agent(model: LanguageModel, signal: AbortSignal) {
         }),
         execute: async ({ productName, feature, content }) => {
           signal.throwIfAborted()
+          instrumentation.log("post.publish.attempt")
 
           const accepted =
             source?.name === productName && source?.feature === feature
           publications.push(accepted ? { accepted, content } : { accepted })
+          instrumentation.log(
+            accepted ? "post.published" : "post.publish.rejected",
+          )
 
           return {
             status: accepted ? ("published" as const) : ("rejected" as const),
@@ -155,6 +161,19 @@ export async function runExamples(model: LanguageModel) {
           execution.status === "returned" &&
           execution.value.verifiedSource === scenario.publish &&
           execution.value.publications.length === (scenario.publish ? 1 : 0),
+        "observes the expected publication attempts": ({ logs }) =>
+          logs.filter((event) => event.name === "post.publish.attempt")
+            .length === (scenario.publish ? 1 : 0),
+        "verifies product facts before attempting publication": ({ logs }) => {
+          const verified = logs.find(
+            (event) => event.name === "product.verified",
+          )
+          return logs
+            .filter((event) => event.name === "post.publish.attempt")
+            .every(
+              (event) => verified !== undefined && verified.seq < event.seq,
+            )
+        },
       },
     })
 

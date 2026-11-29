@@ -17,6 +17,7 @@ export class Reporter<T> {
       `FaultKit — ${report.name ?? "Workflow"}`,
       `Result: ${report.status.toUpperCase()}`,
       `Workflow: ${report.execution.status}`,
+      `Run: ${report.runId}`,
       `Duration: ${report.durationMs.toFixed(1)} ms`,
     ]
 
@@ -69,6 +70,22 @@ export class Reporter<T> {
         `  +${request.startedAtMs.toFixed(1)} ms ${request.provider}.${request.operation} #${request.number} ${request.outcome ?? request.scenario} → ${request.status ?? request.transport ?? request.error ?? "no response"} (${request.injected ? "injected" : "not injected"}, ${request.durationMs.toFixed(1)} ms)`,
       )
     }
+
+    lines.push(
+      "",
+      report.logs.length
+        ? "Application logs:"
+        : "Application logs: none observed",
+    )
+    for (const log of report.logs) {
+      lines.push(
+        `  +${log.startedAtMs.toFixed(1)} ms #${log.seq} ${log.name}${log.data ? ` ${JSON.stringify(log.data)}` : ""}${log.dataOmitted ? " (metadata omitted)" : ""}`,
+      )
+    }
+    if (report.droppedLogs)
+      lines.push(
+        `Application logs dropped: ${report.droppedLogs}; captured behavior is incomplete.`,
+      )
 
     if (report.assertions.length) lines.push("", "Assertions:")
     for (const assertion of report.assertions) {

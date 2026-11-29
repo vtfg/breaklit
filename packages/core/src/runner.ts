@@ -1,4 +1,5 @@
 import { HttpInterceptionError, withHttpInterception } from "@faultkit/http"
+import { faultkit as instrumentation, RunLogs } from "@faultkit/instrumentation"
 
 import { Assertions } from "./assertions"
 import { RequestCounters } from "./counters"
@@ -23,6 +24,7 @@ async function run<T>({
   assertions: checks,
   requiredFaults,
   expectExecution,
+  logging,
 }: RunOptions<T>): Promise<RunReport<T>> {
   if (name !== undefined && (typeof name !== "string" || !name.trim())) {
     throw new TypeError("name must be a nonempty string.")
@@ -46,6 +48,7 @@ async function run<T>({
   }
 
   const startedAt = performance.now()
+  const logs = new RunLogs(logging, startedAt)
   const controller = new AbortController()
   const counters = new RequestCounters()
   const requests = new RequestEvents()
@@ -151,6 +154,7 @@ async function run<T>({
 
     const error = new RunTimeoutError(timeoutMs)
     timeout = { code: error.code, timeoutMs }
+    logs.close()
     controller.abort(error)
     resolveDeadline({ status: "pending" })
   }
@@ -168,6 +172,8 @@ async function run<T>({
       }
     } catch (error) {
       execution = { status: "threw", error }
+    } finally {
+      logs.close()
     }
 
     if (performance.now() - startedAt >= timeoutMs) expire()
@@ -176,6 +182,9 @@ async function run<T>({
 
     await assertions.evaluate(
       {
+        runId: logs.id,
+        logs: logs.snapshot(),
+        droppedLogs: logs.dropped,
         execution,
         scenarios,
         counters: counters.snapshot(),
@@ -192,8 +201,8 @@ async function run<T>({
     return execution
   }
 
-  const work = (
-    providers.length === 0
+  const work = logs.run(() =>
+    (providers.length === 0
       ? executeWorkflow()
       : withHttpInterception(
           {
@@ -203,18 +212,19 @@ async function run<T>({
           },
           executeWorkflow,
         )
-  ).catch((error: unknown) => {
-    if (
-      error instanceof HttpInterceptionError &&
-      execution &&
-      ((error.cause instanceof RequestLimitError && limit) ||
-        (error.code === "SESSION_ABORTED" && controller.signal.aborted))
-    ) {
-      return execution
-    }
+    ).catch((error: unknown) => {
+      if (
+        error instanceof HttpInterceptionError &&
+        execution &&
+        ((error.cause instanceof RequestLimitError && limit) ||
+          (error.code === "SESSION_ABORTED" && controller.signal.aborted))
+      ) {
+        return execution
+      }
 
-    throw error
-  })
+      throw error
+    }),
+  )
 
   let outcome: RunReport<T>["execution"]
 
@@ -229,6 +239,9 @@ async function run<T>({
   outcome = execution ?? outcome
 
   const metrics = {
+    runId: logs.id,
+    logs: logs.snapshot(),
+    droppedLogs: logs.dropped,
     scenarios,
     counters: counters.snapshot(),
     requests: requests.snapshot(),
@@ -240,7 +253,7 @@ async function run<T>({
   const observedCoverage = coverage.report(metrics.requests, limit)
   const results = assertions.snapshot()
   const failed =
-    Boolean(timeout || limit) ||
+    Boolean(timeout || limit || metrics.droppedLogs) ||
     outcome.status !== (expectExecution ?? "returned") ||
     results.some((result) => result.status !== "passed") ||
     observedCoverage.requirements.some(
@@ -257,4 +270,4 @@ async function run<T>({
   }
 }
 
-export const faultkit = { run }
+export const faultkit = { run, log: instrumentation.log }

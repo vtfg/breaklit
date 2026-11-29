@@ -32,7 +32,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@faultkit/http": "workspace:*"
+    "@faultkit/http": "workspace:*",
+    "@faultkit/instrumentation": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "26.6.11",

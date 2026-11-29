@@ -1,0 +1,65 @@
+{
+  "name": "@faultkit/instrumentation",
+  "version": "0.1.0",
+  "description": "Run-scoped application events without a dependency on the FaultKit test engine.",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/main.cjs",
+  "module": "./dist/main.js",
+  "types": "./dist/main.d.ts",
+  "exports": {
+    ".": {
+      "@faultkit/source": "./src/main.ts",
+      "import": {
+        "types": "./dist/main.d.ts",
+        "default": "./dist/main.js"
+      },
+      "require": {
+        "types": "./dist/main.d.cts",
+        "default": "./dist/main.cjs"
+      }
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=26.13.1"
+  },
+  "scripts": {
+    "build": "tsup --config ../../tsup.config.ts",
+    "dev": "tsup --config ../../tsup.config.ts --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "tsup": "9.0.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vtfg/faultkit.git",
+    "directory": "packages/instrumentation"
+  },
+  "homepage": "https://github.com/vtfg/faultkit#readme",
+  "bugs": {
+    "url": "https://github.com/vtfg/faultkit/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "import": {
+          "types": "./dist/main.d.ts",
+          "default": "./dist/main.js"
+        },
+        "require": {
+          "types": "./dist/main.d.cts",
+          "default": "./dist/main.cjs"
+        }
+      }
+    }
+  },
+  "license": "MIT"
+}
