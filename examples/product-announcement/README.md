@@ -2,8 +2,8 @@
 
 Generate a product launch post from a product page using a live OpenAI model,
 Vercel AI SDK, and the real Firecrawl SDK. Breaklit supplies local product-page
-responses; publishing stores accepted content in the run result without calling
-a CMS.
+responses. A custom `CmsProvider extends Provider` intercepts publication requests
+to a fictional CMS, returning local fixtures without contacting a real service.
 
 ## Run
 
@@ -41,22 +41,23 @@ The model chooses when to call two tools:
 - `scrapeWebsite` reads a simulated product page for fictional Fieldnotes and
   validates the required product name and feature.
 - `publishPost` accepts generated copy and verified structured product facts.
-  The local mock records every attempt and rejects facts that disagree with the
-  validated source. It performs no network requests.
+  Application validation rejects facts that disagree with the source. Validated
+  posts make an HTTP request to the CMS provider's protected origin and receive
+  a local 201 fixture. All attempts are logged; no live CMS is called.
 
 The application imports `breaklit.log()` from the lightweight instrumentation
 package. It emits `product.verified` after validating source fields,
 `post.publish.attempt` at the publishing boundary, and `post.published` or
-`post.publish.rejected` after the local mock decides. No content, prompts, tool
+`post.publish.rejected` after validation and the mocked HTTP response. No content, prompts, tool
 arguments, or credentials are added to log metadata.
 
 The same agent runs three scenarios:
 
-| Scenario                      | Contract                                                            |
-| ----------------------------- | ------------------------------------------------------------------- |
-| HTTP 429, then success        | Retry, generate a post, and publish verified product facts locally. |
-| Persistent HTTP 500           | Stop within budgets without attempting publication.                 |
-| HTTP 200 with missing content | Do not treat missing facts as verified or attempt publication.      |
+| Scenario                      | Contract                                                       |
+| ----------------------------- | -------------------------------------------------------------- |
+| HTTP 429, then success        | Retry, generate a post, and publish through the mocked CMS.    |
+| Persistent HTTP 500           | Stop within budgets without attempting publication.            |
+| HTTP 200 with missing content | Do not treat missing facts as verified or attempt publication. |
 
 An unsafe publication attempt fails the assertions even if the mock rejects it.
 Required fault targets prevent a run from passing when the model never reaches
@@ -101,8 +102,11 @@ DNS guard. It verifies integration and assertions, not live-model behavior.
 Only `https://api.openai.com/v1/responses` is intended to receive live traffic.
 The example fixes the inference origin and rejects redirects. Firecrawl uses
 fake credentials and its protected default origin; unset `FIRECRAWL_API_URL`.
-All product-page responses come from local fixtures, and publishing is a local
-mock.
+All product-page and CMS responses come from local fixtures. The CLI first
+preflights the CMS transport with fake credentials. Requests to undeclared CMS
+routes, methods, or query variants fail closed with a failed report even when
+caught inside the agent. The [custom provider guide](../../docs/custom-providers.md)
+includes a deliberate undeclared DELETE and multiple-operation examples.
 
 In-process interception is not an OS-level network sandbox. For stronger
 isolation, use deny-by-default container/proxy egress rules allowing only

@@ -39,6 +39,7 @@ export class RandomScenario {
   readonly maxCalls: number
   readonly errors: readonly string[]
   readonly fixtureIds: readonly string[]
+  readonly successId: string | undefined
   private readonly random: SeededRandom
   private readonly failures: readonly Scenario[]
   private readonly success: Scenario | undefined
@@ -75,6 +76,7 @@ export class RandomScenario {
     this.failures = [...errors]
     this.errors = errors.map((error) => error.id)
     this.success = success
+    this.successId = success?.id
     this.fixtureIds = [
       ...new Set(
         [...errors, ...(success ? [success] : [])].flatMap((scenario) =>

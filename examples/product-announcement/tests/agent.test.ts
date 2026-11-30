@@ -74,11 +74,26 @@ describe("Live content-agent example integration", () => {
     ])
     expect(
       reports.map((report) => report.requests.map((request) => request.status)),
-    ).toEqual([[429, 200], [500, 500, 500], [200]])
+    ).toEqual([[429, 200, 201], [500, 500, 500], [200]])
     expect(
       reports.every((report) =>
         report.requests.every((request) => request.injected),
       ),
+    ).toBe(true)
+    expect(reports[0]?.counters).toContainEqual({
+      provider: "internal-cms",
+      operation: "createPost",
+      count: 1,
+    })
+    expect(
+      reports
+        .slice(1)
+        .every(
+          (report) =>
+            report.counters.find(
+              (counter) => counter.provider === "internal-cms",
+            )?.count === 0,
+        ),
     ).toBe(true)
     expect(reports[0]?.logs.map((event) => event.name)).toEqual([
       "product.verified",

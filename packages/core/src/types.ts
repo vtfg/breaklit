@@ -15,6 +15,8 @@ export interface ProviderOperation {
   name: string
   method: string
   path: string
+  origin?: string
+  query?: Readonly<Record<string, string>>
   scenario: ScenarioDefinition
   catalog?: readonly string[]
 }
@@ -23,7 +25,25 @@ export interface ProviderDefinition {
   id: string
   adapterVersion?: string
   origin: string
+  protectedOrigins?: readonly string[]
   operations: readonly ProviderOperation[]
+}
+
+export interface ProviderConfiguration {
+  id: string
+  protectedOrigins: string[]
+}
+
+export interface BlockedRequest {
+  provider: string
+  origin: string
+  method: string
+  reason:
+    | "UNMATCHED_REQUEST"
+    | "MOCK_RESPONSE_FAILED"
+    | "SESSION_ABORTED"
+    | "REDIRECT_BLOCKED"
+  startedAtMs: number
 }
 
 export interface RunContext {
@@ -94,6 +114,8 @@ export interface RunMetrics {
   scenarios: ScenarioConfiguration[]
   counters: RequestCounter[]
   requests: RequestEvent[]
+  providers?: ProviderConfiguration[]
+  blockedRequests?: BlockedRequest[]
   limit?: RequestLimit
   timeout?: {
     code: "EXECUTION_TIMEOUT"

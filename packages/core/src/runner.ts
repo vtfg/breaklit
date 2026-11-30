@@ -6,7 +6,9 @@ import { RequestCounters } from "./counters"
 import { Coverage } from "./coverage"
 import { RequestEvents } from "./events"
 import { RequestLimitError, RunTimeoutError } from "./limits"
+import { UnmockedProviderRequest } from "./provider-error"
 import type {
+  BlockedRequest,
   RequestEvent,
   RequestLimit,
   RunMetrics,
@@ -47,111 +49,178 @@ async function run<T>({
     throw new TypeError("timeoutMs must be a positive 32-bit integer.")
   }
 
+  const ids = new Set<string>()
+  const owners = new Set<string>()
+  const providerConfigurations = providers.map((provider) => {
+    if (!provider.id.trim() || ids.has(provider.id)) {
+      throw new TypeError("Provider IDs must be nonempty and unique.")
+    }
+    ids.add(provider.id)
+    const protectedOrigins = [
+      ...(provider.protectedOrigins ?? [provider.origin]),
+    ]
+    if (!protectedOrigins.length)
+      throw new TypeError("A provider must declare protected origins.")
+    for (const value of protectedOrigins) {
+      const origin = new URL(value).origin
+      if (owners.has(origin))
+        throw new TypeError(
+          "Each protected origin must belong to one provider. Combine its operations in that provider.",
+        )
+      owners.add(origin)
+    }
+    const operations = new Set<string>()
+    for (const operation of provider.operations) {
+      if (!operation.name.trim() || operations.has(operation.name)) {
+        throw new TypeError(
+          "Operation IDs must be nonempty and unique within a provider.",
+        )
+      }
+      operations.add(operation.name)
+      if (
+        !operation.path.startsWith("/") ||
+        operation.path.startsWith("//") ||
+        new URL(operation.path, provider.origin).pathname !== operation.path
+      ) {
+        throw new TypeError(
+          "Operation paths must be absolute pathnames without queries or fragments.",
+        )
+      }
+      if (
+        !protectedOrigins.some(
+          (origin) =>
+            new URL(origin).origin ===
+            new URL(operation.origin ?? provider.origin).origin,
+        )
+      ) {
+        throw new TypeError(
+          "An operation must belong to its provider's protected origins.",
+        )
+      }
+    }
+    return { id: provider.id, protectedOrigins }
+  })
+
   const startedAt = performance.now()
   const logs = new RunLogs(logging, startedAt)
   const controller = new AbortController()
   const counters = new RequestCounters()
   const requests = new RequestEvents()
   const scenarios: ScenarioConfiguration[] = []
+  const blockedRequests: BlockedRequest[] = []
+  let interceptionFailure: HttpInterceptionError | undefined
   let limit: RequestLimit | undefined
   let timeout: RunMetrics["timeout"]
   let execution: RunReport<T>["execution"] | undefined
 
   const mocks = providers.flatMap(
     ({ id: provider, origin, operations, adapterVersion }) =>
-      operations.map(({ name: operation, method, path, scenario, catalog }) => {
-        const operationMaxCalls =
-          "maxCalls" in scenario
-            ? Math.min(maxCalls ?? Infinity, scenario.maxCalls)
-            : (maxCalls ?? 20)
-
-        counters.register(provider, operation)
-        const fixtureIds =
-          "fixtureIds" in scenario
-            ? scenario.fixtureIds
-            : scenario.fixtureId
-              ? [scenario.fixtureId]
-              : []
-        scenarios.push({
-          provider,
-          operation,
-          scenario: scenario.id,
-          maxCalls: operationMaxCalls,
-          ...(adapterVersion ? { adapterVersion } : {}),
-          ...(fixtureIds.length ? { fixtureIds: [...fixtureIds] } : {}),
-          ...(catalog ? { catalog: [...catalog] } : {}),
-          ...("outcomes" in scenario ? { steps: [...scenario.outcomes] } : {}),
-          ...("seed" in scenario
-            ? {
-                seed: scenario.seed,
-                failureRate: scenario.failureRate,
-                errors: [...scenario.errors],
-              }
-            : {}),
-        })
-
-        return {
+      operations.map(
+        ({
+          name: operation,
           method,
-          url: new URL(path, origin).href,
-          onResponse: requests.injected,
-          respond: (request: Request) => {
-            const requestStartedAt = performance.now()
-            const event: RequestEvent = {
-              provider,
-              operation,
-              number: counters.increment(provider, operation),
-              method: method.toUpperCase(),
-              scenario: scenario.id,
-              startedAtMs: requestStartedAt - startedAt,
-              durationMs: 0,
-            }
+          path,
+          origin: operationOrigin,
+          query,
+          scenario,
+          catalog,
+        }) => {
+          const operationMaxCalls =
+            "maxCalls" in scenario
+              ? Math.min(maxCalls ?? Infinity, scenario.maxCalls)
+              : (maxCalls ?? 20)
 
-            requests.record(request, event)
-
-            try {
-              let selected = scenario
-
-              if ("seed" in selected) {
-                event.seed = selected.seed
-              }
-
-              if (event.number > operationMaxCalls) {
-                throw new RequestLimitError(event.number, operationMaxCalls)
-              }
-
-              if ("step" in selected) {
-                selected = selected.step(event.number)
-                event.outcome = selected.id
-              }
-
-              if (catalog?.includes(selected.id)) event.fault = selected.id
-
-              const response = selected.response()
-
-              if (response.type === "error") event.transport = "network-error"
-              else event.status = response.status
-
-              return response
-            } catch (error) {
-              if (error instanceof RequestLimitError) {
-                limit ??= {
-                  code: error.code,
-                  provider,
-                  operation,
-                  number: error.number,
-                  maxCalls: error.maxCalls,
+          counters.register(provider, operation)
+          const fixtureIds =
+            "fixtureIds" in scenario
+              ? scenario.fixtureIds
+              : scenario.fixtureId
+                ? [scenario.fixtureId]
+                : []
+          scenarios.push({
+            provider,
+            operation,
+            scenario: scenario.id,
+            maxCalls: operationMaxCalls,
+            ...(adapterVersion ? { adapterVersion } : {}),
+            ...(fixtureIds.length ? { fixtureIds: [...fixtureIds] } : {}),
+            ...(catalog ? { catalog: [...catalog] } : {}),
+            ...("outcomes" in scenario
+              ? { steps: [...scenario.outcomes] }
+              : {}),
+            ...("seed" in scenario
+              ? {
+                  seed: scenario.seed,
+                  failureRate: scenario.failureRate,
+                  errors: [...scenario.errors],
                 }
-                event.error = error.code
-                controller.abort(error)
+              : {}),
+          })
+
+          return {
+            method,
+            url: new URL(path, operationOrigin ?? origin).href,
+            ...(query === undefined ? {} : { query }),
+            onResponse: requests.injected,
+            respond: (request: Request) => {
+              const requestStartedAt = performance.now()
+              const event: RequestEvent = {
+                provider,
+                operation,
+                number: counters.increment(provider, operation),
+                method: method.toUpperCase(),
+                scenario: scenario.id,
+                startedAtMs: requestStartedAt - startedAt,
+                durationMs: 0,
               }
 
-              throw error
-            } finally {
-              event.durationMs = performance.now() - requestStartedAt
-            }
-          },
-        }
-      }),
+              requests.record(request, event)
+
+              try {
+                let selected = scenario
+
+                if ("seed" in selected) {
+                  event.seed = selected.seed
+                }
+
+                if (event.number > operationMaxCalls) {
+                  throw new RequestLimitError(event.number, operationMaxCalls)
+                }
+
+                if ("step" in selected) {
+                  selected = selected.step(event.number)
+                  event.outcome = selected.id
+                }
+
+                if (catalog?.includes(selected.id)) event.fault = selected.id
+
+                const response = selected.response()
+
+                if (response.type === "error") event.transport = "network-error"
+                else event.status = response.status
+
+                return response
+              } catch (error) {
+                if (error instanceof RequestLimitError) {
+                  limit ??= {
+                    code: error.code,
+                    provider,
+                    operation,
+                    number: error.number,
+                    maxCalls: error.maxCalls,
+                  }
+                  event.error = error.code
+                  controller.abort(error)
+                }
+
+                throw error
+              } finally {
+                event.durationMs = performance.now() - requestStartedAt
+              }
+            },
+          }
+        },
+      ),
   )
 
   const coverage = new Coverage(scenarios, requiredFaults)
@@ -191,6 +260,8 @@ async function run<T>({
 
     await assertions.evaluate(
       {
+        providers: providerConfigurations,
+        blockedRequests: structuredClone(blockedRequests),
         runId: logs.id,
         logs: logs.snapshot(),
         droppedLogs: logs.dropped,
@@ -215,7 +286,27 @@ async function run<T>({
       ? executeWorkflow()
       : withHttpInterception(
           {
-            protectedOrigins: providers.map((provider) => provider.origin),
+            protectedOrigins: providerConfigurations.flatMap(
+              (provider) => provider.protectedOrigins,
+            ),
+            onBlocked: (request, reason) => {
+              const origin = new URL(request.url).origin
+              for (const provider of providerConfigurations) {
+                if (
+                  !provider.protectedOrigins.some(
+                    (value) => new URL(value).origin === origin,
+                  )
+                )
+                  continue
+                blockedRequests.push({
+                  provider: provider.id,
+                  origin,
+                  method: request.method,
+                  reason,
+                  startedAtMs: performance.now() - startedAt,
+                })
+              }
+            },
             mocks,
             signal: controller.signal,
           },
@@ -228,6 +319,11 @@ async function run<T>({
         ((error.cause instanceof RequestLimitError && limit) ||
           (error.code === "SESSION_ABORTED" && controller.signal.aborted))
       ) {
+        return execution
+      }
+
+      if (error instanceof HttpInterceptionError && execution) {
+        interceptionFailure = error
         return execution
       }
 
@@ -248,6 +344,8 @@ async function run<T>({
   outcome = execution ?? outcome
 
   const metrics = {
+    providers: providerConfigurations,
+    blockedRequests: structuredClone(blockedRequests),
     runId: logs.id,
     logs: logs.snapshot(),
     droppedLogs: logs.dropped,
@@ -262,14 +360,20 @@ async function run<T>({
   const observedCoverage = coverage.report(metrics.requests, limit)
   const results = assertions.snapshot()
   const failed =
-    Boolean(timeout || limit || metrics.droppedLogs) ||
+    Boolean(
+      timeout ||
+        limit ||
+        metrics.droppedLogs ||
+        interceptionFailure ||
+        metrics.blockedRequests.length,
+    ) ||
     outcome.status !== (expectExecution ?? "returned") ||
     results.some((result) => result.status !== "passed") ||
     observedCoverage.requirements.some(
       (target) => target.status !== "exercised",
     )
 
-  return {
+  const report: RunReport<T> = {
     ...metrics,
     schemaVersion: 1,
     timeoutMs,
@@ -279,6 +383,11 @@ async function run<T>({
     coverage: observedCoverage,
     assertions: results,
   }
+
+  if (interceptionFailure)
+    throw new UnmockedProviderRequest(interceptionFailure, report)
+
+  return report
 }
 
 export const breaklit = { run, log: instrumentation.log }

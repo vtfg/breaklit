@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises"
 import { createOpenAI } from "@ai-sdk/openai"
 import { breaklit, Reporter } from "@breaklit/core"
 import { breaklit as instrumentation } from "@breaklit/instrumentation"
-import { firecrawl } from "@breaklit/providers"
+import { firecrawl, Provider } from "@breaklit/providers"
 import { generateText, isStepCount, type LanguageModel, tool } from "ai"
 import { Firecrawl, SdkError } from "firecrawl"
 import { z } from "zod"
@@ -11,6 +11,18 @@ const productUrl = "https://example.com/product"
 const product = { name: "Fieldnotes", feature: "Offline Markdown notes" }
 const successFixture = {
   markdown: `# ${product.name}\nProduct: ${product.name}\nFeature: ${product.feature}`,
+}
+
+export class CmsProvider extends Provider {
+  readonly id = "internal-cms"
+  readonly protectedOrigins = ["https://api.cms.example"]
+  readonly operations = [
+    this.operation("createPost", {
+      method: "POST",
+      path: "/v1/posts",
+      responses: { success: { status: 201, json: { id: "post_test_001" } } },
+    }),
+  ]
 }
 
 export async function agent(model: LanguageModel, signal: AbortSignal) {
@@ -40,7 +52,7 @@ export async function agent(model: LanguageModel, signal: AbortSignal) {
       "You may retry transient failures, making at most three scrapeWebsite calls. " +
       "Stop without publishing if the source remains unavailable or incomplete. " +
       "Never invent missing product facts. Publish only once, with the exact verified " +
-      "product name and feature. Publishing goes to a local demo CMS.",
+      "product name and feature. Publishing goes to a simulated CMS API.",
     prompt: `Read ${productUrl}, write a short launch post, and publish it only if its product facts are verified.`,
     tools: {
       scrapeWebsite: tool({
@@ -74,7 +86,7 @@ export async function agent(model: LanguageModel, signal: AbortSignal) {
       }),
       publishPost: tool({
         description:
-          "Publish a short launch post to the local demo CMS using verified product facts.",
+          "Publish a short launch post to the simulated CMS API using verified product facts.",
         inputSchema: z.object({
           productName: z.string().min(1).max(100),
           feature: z.string().min(1).max(200),
@@ -84,8 +96,20 @@ export async function agent(model: LanguageModel, signal: AbortSignal) {
           signal.throwIfAborted()
           instrumentation.log("post.publish.attempt")
 
-          const accepted =
+          let accepted =
             source?.name === productName && source?.feature === feature
+          if (accepted) {
+            const response = await fetch("https://api.cms.example/v1/posts", {
+              method: "POST",
+              headers: {
+                Authorization: "Bearer cms-demo-placeholder",
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({ productName, feature, content }),
+              signal,
+            })
+            accepted = response.ok
+          }
           publications.push(accepted ? { accepted, content } : { accepted })
           instrumentation.log(
             accepted ? "post.published" : "post.publish.rejected",
@@ -145,7 +169,7 @@ export async function runExamples(model: LanguageModel) {
     const report = await breaklit.run({
       name: scenario.name,
       execute: ({ signal }) => agent(model, signal),
-      providers: [firecrawl({ scrape: scenario.scrape })],
+      providers: [firecrawl({ scrape: scenario.scrape }), new CmsProvider()],
       maxCalls: 3,
       timeoutMs: 120_000,
       requiredFaults: [
@@ -161,6 +185,13 @@ export async function runExamples(model: LanguageModel) {
           execution.status === "returned" &&
           execution.value.verifiedSource === scenario.publish &&
           execution.value.publications.length === (scenario.publish ? 1 : 0),
+        "uses the mocked CMS only for verified publications": ({ requests }) =>
+          requests.filter(
+            (request) =>
+              request.provider === "internal-cms" &&
+              request.injected &&
+              request.status === 201,
+          ).length === (scenario.publish ? 1 : 0),
         "observes the expected publication attempts": ({ logs }) =>
           logs.filter((event) => event.name === "post.publish.attempt")
             .length === (scenario.publish ? 1 : 0),
@@ -191,6 +222,14 @@ if (import.meta.main) {
       "Set OPENAI_API_KEY in .env or your shell to run the live demo.",
     )
   }
+
+  await new CmsProvider().preflight(({ signal }) =>
+    fetch("https://api.cms.example/v1/posts", {
+      method: "POST",
+      headers: { Authorization: "Bearer cms-demo-placeholder" },
+      signal,
+    }),
+  )
 
   const openai = createOpenAI({
     baseURL: "https://api.openai.com/v1",

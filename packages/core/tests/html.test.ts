@@ -134,6 +134,41 @@ describe("Offline HTML report", () => {
     )
   })
 
+  it("shows and filters blocked provider attempts without claiming whole-workflow isolation", () => {
+    const { document } = openReport({
+      ...report,
+      blockedRequests: [
+        {
+          provider: "internal-cms",
+          origin: "https://api.cms.example",
+          method: "DELETE",
+          reason: "UNMATCHED_REQUEST",
+          startedAtMs: 1,
+        },
+      ],
+      providers: [
+        { id: "internal-cms", protectedOrigins: ["https://api.cms.example"] },
+      ],
+    })
+    expect(document.querySelector("#limits")?.textContent).toContain(
+      "Protected HTTP attempts blocked: 1",
+    )
+    document.querySelector<HTMLButtonElement>('[data-kind="blocked"]')?.click()
+    expect(document.querySelectorAll(".event")).toHaveLength(1)
+    expect(document.querySelector("#blocked-0")?.textContent).toContain(
+      "Blocked request",
+    )
+    expect(document.querySelector("#blocked-0")?.textContent).toContain(
+      "internal-cms",
+    )
+    expect(document.querySelector("#blocked-0")?.textContent).toContain(
+      "UNMATCHED_REQUEST",
+    )
+    expect(document.querySelector("#scenarios")?.textContent).toContain(
+      "Other transports and external effects remain unobserved",
+    )
+  })
+
   it("filters layers and text, then reveals an exact request from coverage evidence", () => {
     const window = openReport()
     const { document } = window

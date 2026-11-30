@@ -6,6 +6,7 @@ import { setupServer } from "msw/node"
 export interface HttpMock {
   method: string
   url: string
+  query?: Readonly<Record<string, string>>
   respond: (request: Request) => Response | Promise<Response>
   onResponse?: (request: Request) => void
 }
@@ -14,16 +15,20 @@ export interface HttpInterceptionOptions {
   protectedOrigins: readonly string[]
   mocks: readonly HttpMock[]
   signal?: AbortSignal
+  onBlocked?: (request: Request, reason: HttpBlockReason) => void
 }
 
+export type HttpBlockReason =
+  | "UNMATCHED_REQUEST"
+  | "MOCK_RESPONSE_FAILED"
+  | "SESSION_ABORTED"
+  | "REDIRECT_BLOCKED"
+
 export class HttpInterceptionError extends Error {
-  override readonly name = "HttpInterceptionError"
+  override readonly name: string = "HttpInterceptionError"
 
   constructor(
-    readonly code:
-      | "UNMATCHED_REQUEST"
-      | "MOCK_RESPONSE_FAILED"
-      | "SESSION_ABORTED",
+    readonly code: HttpBlockReason,
     options?: ErrorOptions,
   ) {
     super(
@@ -31,7 +36,9 @@ export class HttpInterceptionError extends Error {
         ? "A request to a protected origin has no matching mock."
         : code === "SESSION_ABORTED"
           ? "The HTTP interception session was aborted."
-          : "A mock failed to produce a valid Response.",
+          : code === "REDIRECT_BLOCKED"
+            ? "A protected mock attempted to redirect. Redirect responses are blocked."
+            : "A mock failed to produce a valid Response.",
       options,
     )
   }
@@ -48,10 +55,11 @@ function parseHttpUrl(value: string): URL {
     !["http:", "https:"].includes(url.protocol) ||
     url.username ||
     url.password ||
+    url.hostname.includes("*") ||
     url.hash
   ) {
     throw new TypeError(
-      "Mock endpoints and protected origins must be HTTP(S) URLs without credentials or fragments.",
+      "Mock endpoints and protected origins must be HTTP(S) URLs without credentials, fragments, or wildcard hosts.",
     )
   }
   return url
@@ -108,10 +116,45 @@ export async function withHttpInterception<T>(
       method: mock.method.toUpperCase(),
       origin: url.origin,
       pathname: url.pathname,
+      query: mock.query === undefined ? undefined : { ...mock.query },
+      queryKey:
+        mock.query === undefined
+          ? undefined
+          : JSON.stringify(
+              Object.keys(mock.query)
+                .sort()
+                .map((key) => [key, mock.query?.[key]]),
+            ),
       respond: mock.respond,
       onResponse: mock.onResponse,
     }
   })
+
+  for (const [index, mock] of mocks.entries()) {
+    if (!/^[A-Z]+$/.test(mock.method))
+      throw new TypeError("Invalid HTTP method.")
+    if (
+      mock.query &&
+      Object.values(mock.query).some((value) => typeof value !== "string")
+    ) {
+      throw new TypeError("Query matchers must contain string values.")
+    }
+    for (const other of mocks.slice(0, index)) {
+      if (
+        mock.method !== other.method ||
+        mock.origin !== other.origin ||
+        mock.pathname !== other.pathname
+      )
+        continue
+      if (
+        mock.query === undefined ||
+        other.query === undefined ||
+        mock.queryKey === other.queryKey
+      ) {
+        throw new TypeError("Ambiguous HTTP operation matchers.")
+      }
+    }
+  }
 
   let failure: HttpInterceptionError | undefined
   let closing = false
@@ -124,6 +167,7 @@ export async function withHttpInterception<T>(
       }
 
       if (closing || options.signal?.aborted) {
+        options.onBlocked?.(request, "SESSION_ABORTED")
         // Yield so cancelled retry loops cannot starve execution deadlines.
         await nextTurn()
         return Response.error()
@@ -133,10 +177,18 @@ export async function withHttpInterception<T>(
         (candidate) =>
           candidate.method === request.method &&
           candidate.origin === url.origin &&
-          candidate.pathname === url.pathname,
+          candidate.pathname === url.pathname &&
+          (candidate.query === undefined ||
+            (url.searchParams.size === Object.keys(candidate.query).length &&
+              Object.entries(candidate.query).every(
+                ([key, value]) =>
+                  url.searchParams.getAll(key).length === 1 &&
+                  url.searchParams.get(key) === value,
+              ))),
       )
       if (!mock) {
         failure ??= new HttpInterceptionError("UNMATCHED_REQUEST")
+        options.onBlocked?.(request, "UNMATCHED_REQUEST")
         return Response.error()
       }
 
@@ -148,11 +200,22 @@ export async function withHttpInterception<T>(
         const response = await pending
 
         if (closing || options.signal?.aborted || request.signal.aborted) {
+          options.onBlocked?.(request, "SESSION_ABORTED")
           return Response.error()
         }
 
         if (!(response instanceof Response)) {
           throw new TypeError("Invalid mock response.")
+        }
+
+        if (
+          response.status >= 300 &&
+          response.status < 400 &&
+          response.headers.has("Location")
+        ) {
+          failure ??= new HttpInterceptionError("REDIRECT_BLOCKED")
+          options.onBlocked?.(request, "REDIRECT_BLOCKED")
+          return Response.error()
         }
 
         mock.onResponse?.(request)
@@ -161,6 +224,7 @@ export async function withHttpInterception<T>(
         failure ??= new HttpInterceptionError("MOCK_RESPONSE_FAILED", {
           cause: error,
         })
+        options.onBlocked?.(request, "MOCK_RESPONSE_FAILED")
         return Response.error()
       } finally {
         if (pending) responses.delete(pending)

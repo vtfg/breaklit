@@ -9,3 +9,4 @@ export {
   firecrawl,
   type RateLimitOptions,
 } from "./firecrawl"
+export { type HttpFixture, type OperationOptions, Provider } from "./provider"

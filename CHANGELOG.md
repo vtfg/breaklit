@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add class-based custom HTTP providers with typed fixtures, protected origins,
+  strict query matching, existing sequence/random scenarios, and transport preflights.
+- Retain blocked-request evidence in failed reports and the HTML timeline, reject
+  redirects and ambiguous matchers, and demonstrate a custom CMS in the live agent.
+
 - Add a standalone offline HTML report viewer with local JSON loading, timeline
   filters, assertions, coverage evidence links, and replay metadata.
 - Rebrand the project, package scope, and public API as Breaklit and `@breaklit/*`.

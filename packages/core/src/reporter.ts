@@ -31,6 +31,17 @@ export class Reporter<T> {
       )
     }
 
+    if (report.providers?.length)
+      lines.push("", "Protected providers (intercepted HTTP only):")
+    for (const provider of report.providers ?? []) {
+      lines.push(`  ${provider.id}: ${provider.protectedOrigins.join(", ")}`)
+    }
+    for (const blocked of report.blockedRequests ?? []) {
+      lines.push(
+        `Blocked: ${blocked.provider} ${blocked.method} ${blocked.origin} → ${blocked.reason}`,
+      )
+    }
+
     for (const configuration of report.scenarios) {
       lines.push(
         "",

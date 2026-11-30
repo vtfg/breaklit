@@ -23,9 +23,9 @@ providers, framework, dependencies, scripts, and TypeScript configuration. Futur
 examples can use different workflows, Vercel AI SDK, Mastra, or standalone
 endpoints.
 
-| Example                                                         | Workflow                                                                                     | Framework and providers                                                    |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| [Product announcement](examples/product-announcement/README.md) | Read a product page, generate launch copy, and test publication behavior under API failures. | Vercel AI SDK, live OpenAI inference, simulated Firecrawl, local mock CMS. |
+| Example                                                         | Workflow                                                                                     | Framework and providers                                                              |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| [Product announcement](examples/product-announcement/README.md) | Read a product page, generate launch copy, and test publication behavior under API failures. | Vercel AI SDK, live OpenAI inference, simulated Firecrawl, custom HTTP CMS provider. |
 
 To set up the checkout with its pinned environment:
 
@@ -189,10 +189,19 @@ Only `markdown` is required. The file contains the document data, without the
 `success`/`data` response envelope. Fixtures are validated and snapshotted when
 configured; changing the source object or file later does not change a run.
 
+## Custom providers
+
+Extend `Provider` to simulate your own CMS, CRM, or internal API. Declare protected
+origins and operations with JSON/error fixtures; use the existing sequence and
+random scenarios. Undeclared requests to protected origins fail closed through
+supported HTTP interception, and their failed reports include blocked attempts.
+Follow the [custom provider guide](docs/custom-providers.md) for a runnable CMS
+subclass, preflight checks, and network isolation boundaries.
+
 ## Assertions and results
 
 Named `assertions` receive `execution`, `counters`, `requests`, `scenarios`,
-`coverage`, `logs`, `droppedLogs`, `runId`, and the run's abort `signal`.
+`coverage`, `logs`, `droppedLogs`, `runId`, `providers`, `blockedRequests`, and the run's abort `signal`.
 A check passes by returning `true` or
 completing without throwing, including ordinary Node assertion functions. A false
 return, throw, or rejection fails it. Checks run sequentially and continue after
@@ -351,9 +360,10 @@ the supported boundary. Requests to unrelated origins remain live. SDK API-origi
 overrides must match the configured protected origin; the Firecrawl adapter uses
 the SDK's default `https://api.firecrawl.dev` origin.
 
-Configuration errors, unmatched protected requests, and broken/exhausted mocks
-reject `breaklit.run()`; they are distinct from SDK failures captured in an
-execution report. The supported runtime is Node.js 26.13.1 or newer, with ESM and
+Configuration errors reject before the workflow runs. Unmatched protected
+requests and broken/exhausted mocks reject with `UnmockedProviderRequest`, which
+retains a failed `.report` for JSON, terminal, or HTML inspection. These engine
+errors are distinct from the simulated SDK failures captured in an execution report. The supported runtime is Node.js 26.13.1 or newer, with ESM and
 CommonJS build outputs. Compatibility is tested with Firecrawl 4.57.0 and MSW 3.0.8.
 
 ## Roadmap

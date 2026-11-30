@@ -111,6 +111,18 @@ export const viewerScript = `
         report.logs.some((entry) => !object(entry)))
     )
       throw new Error("Invalid application logs.")
+    for (const key of ["providers", "blockedRequests"])
+      if (
+        report[key] !== undefined &&
+        (!Array.isArray(report[key]) || report[key].some((entry) => !object(entry)))
+      )
+        throw new Error("Invalid report: " + key + " must contain objects.")
+    if (
+      (report.providers || []).some(
+        (provider) => !Array.isArray(provider.protectedOrigins),
+      )
+    )
+      throw new Error("Invalid protected origins.")
     return report
   }
 
@@ -166,6 +178,12 @@ export const viewerScript = `
           kind: "http",
           data,
           id: "http-" + index,
+          at: data.startedAtMs,
+        })),
+        ...(report.blockedRequests || []).map((data, index) => ({
+          kind: "blocked",
+          data,
+          id: "blocked-" + index,
           at: data.startedAtMs,
         })),
         ...(report.logs || []).map((data, index) => ({
@@ -255,6 +273,16 @@ export const viewerScript = `
               " with a limit of " +
               report.limit.maxCalls +
               ".",
+            "alert",
+          ),
+        )
+      if (report.blockedRequests?.length)
+        limits.append(
+          node(
+            "p",
+            "Protected HTTP attempts blocked: " +
+              report.blockedRequests.length +
+              ". Inspect the timeline for provider and reason.",
             "alert",
           ),
         )
@@ -366,6 +394,24 @@ export const viewerScript = `
               data.injected
                 ? "Mock injection confirmed · " + time(data.durationMs)
                 : "Mock injection not confirmed",
+              "note",
+            ),
+          )
+        } else if (event.kind === "blocked") {
+          heading.append(
+            node("span", data.provider, "event-name"),
+            badge("failed", "Blocked request"),
+          )
+          meta.append(
+            node("span", data.method + " · " + data.origin),
+            node("span", data.reason),
+          )
+          content.append(
+            heading,
+            meta,
+            node(
+              "p",
+              "No response was forwarded through this intercepted transport. Request path and query are not recorded.",
               "note",
             ),
           )
@@ -542,6 +588,16 @@ export const viewerScript = `
       const parent = byId("scenarios")
       parent.replaceChildren()
       values(parent, [["Execution deadline", time(this.report.timeoutMs)]])
+      for (const provider of this.report.providers || [])
+        values(parent, [
+          ["Protected provider", provider.id],
+          ["Protected origins", provider.protectedOrigins.join(", ")],
+        ])
+      if (this.report.providers?.length)
+        message(
+          parent,
+          "Protection covers supported in-process HTTP interception. Other transports and external effects remain unobserved.",
+        )
       if (!this.report.scenarios.length)
         message(parent, "No provider scenario was recorded.")
       for (const scenario of this.report.scenarios) {

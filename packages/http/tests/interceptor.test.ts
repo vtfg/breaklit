@@ -364,6 +364,7 @@ describe("HTTP interception", () => {
 
   it.each([
     { protectedOrigins: [], mocks: [] },
+    { protectedOrigins: ["https://*.example.test"], mocks: [] },
     { protectedOrigins: [`${apiOrigin}/path`], mocks: [] },
     {
       protectedOrigins: [apiOrigin],
@@ -390,6 +391,75 @@ describe("HTTP interception", () => {
       expect((await fetch(endpoint, { method: "POST" })).status).toBe(200)
     })
     expect(network).not.toHaveBeenCalled()
+  })
+
+  it("disambiguates exact query matchers and rejects equivalent matchers before execution", async () => {
+    const options = {
+      protectedOrigins: [apiOrigin],
+      mocks: [
+        {
+          ...mockEndpoint(),
+          query: { state: "draft", version: "1" },
+          respond: () => new Response("draft"),
+        },
+        {
+          ...mockEndpoint(),
+          query: { state: "published", version: "1" },
+          respond: () => new Response("published"),
+        },
+      ],
+    }
+    await withHttpInterception(options, async () => {
+      expect(
+        await (
+          await fetch(`${endpoint}?version=1&state=draft`, { method: "POST" })
+        ).text(),
+      ).toBe("draft")
+      expect(
+        await (
+          await fetch(`${endpoint}?state=published&version=1`, {
+            method: "POST",
+          })
+        ).text(),
+      ).toBe("published")
+    })
+    const execute = vi.fn(async () => undefined)
+    await expect(
+      withHttpInterception(
+        {
+          protectedOrigins: [apiOrigin],
+          mocks: [
+            { ...mockEndpoint(), query: { state: "draft", version: "1" } },
+            { ...mockEndpoint(), query: { version: "1", state: "draft" } },
+          ],
+        },
+        execute,
+      ),
+    ).rejects.toThrow("Ambiguous HTTP operation matchers")
+    expect(execute).not.toHaveBeenCalled()
+  })
+
+  it("intercepts redirects from an allowed live origin into a protected origin", async () => {
+    const server = createServer((_request, response) => {
+      response.writeHead(302, { Location: `${apiOrigin}/undeclared` })
+      response.end()
+    })
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+    const address = server.address()
+    assert.ok(address && typeof address !== "string")
+    const network = forbidNetwork()
+    try {
+      await expect(
+        withHttpInterception({ protectedOrigins: [apiOrigin], mocks: [] }, () =>
+          fetch(`http://127.0.0.1:${address.port}`),
+        ),
+      ).rejects.toMatchObject({ code: "UNMATCHED_REQUEST" })
+      expect(network).not.toHaveBeenCalled()
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      )
+    }
   })
 
   it("leaves unrelated origins usable and restores protected-origin networking after cleanup", async () => {
