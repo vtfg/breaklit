@@ -5,7 +5,7 @@ import {
   type Scenario,
   type ScenarioDefinition,
   SequenceScenario,
-} from "@faultkit/core"
+} from "@breaklit/core"
 
 import {
   FirecrawlErrorScenario,

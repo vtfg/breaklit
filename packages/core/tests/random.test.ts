@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { RequestLimitError } from "../src/limits"
 import { RandomScenario, SeededRandom } from "../src/random"
-import { faultkit } from "../src/runner"
+import { breaklit } from "../src/runner"
 
 const failure = { id: "failure", response: () => Response.error() }
 const otherFailure = { id: "other-failure", response: () => Response.error() }
@@ -50,7 +50,7 @@ describe("Seeded random selection", () => {
 describe("Random scenarios", () => {
   it("records generated seed and configuration even when no requests occur", async () => {
     const scenario = new RandomScenario({ errors: [failure, otherFailure] })
-    const report = await faultkit.run({
+    const report = await breaklit.run({
       providers: [
         {
           id: "fixture",

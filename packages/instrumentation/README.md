@@ -1,22 +1,22 @@
-# @faultkit/instrumentation
+# @breaklit/instrumentation
 
-Run-scoped application events for FaultKit, with no framework, HTTP interception,
+Run-scoped application events for Breaklit, with no framework, HTTP interception,
 or other runtime package dependencies. Requires Node.js 26.13.1 or newer.
 This package is part of the unreleased development checkout.
 
 ```ts
-import { faultkit } from "@faultkit/instrumentation"
+import { breaklit } from "@breaklit/instrumentation"
 
 async function publishPost() {
-  faultkit.log("post.publish.attempt")
+  breaklit.log("post.publish.attempt")
 }
 ```
 
-`faultkit.log(name, data?)` is synchronous and returns `undefined`. Outside a
-FaultKit workflow it is a no-op and does not inspect metadata. Inside the
+`breaklit.log(name, data?)` is synchronous and returns `undefined`. Outside a
+Breaklit workflow it is a no-op and does not inspect metadata. Inside the
 workflow it records a named event using Node's `AsyncLocalStorage`, without
 requiring a context argument in application functions. The core runner also
-exposes `faultkit.log()` as a convenience.
+exposes `breaklit.log()` as a convenience.
 
 Events contain `kind: "log"`, `runId`, `seq`, `name`, `timestamp` (Unix
 milliseconds), and `startedAtMs` (elapsed time since run setup). `seq` orders
@@ -77,5 +77,5 @@ session restriction. Logs observe instrumented code paths and do not enforce
 permissions or network isolation. An absent event means it was not observed,
 not that an uninstrumented external effect was impossible.
 
-`RunLogs` is the runner-side context/collector used by `@faultkit/core`.
-Applications should use `faultkit.log()` rather than managing recording contexts.
+`RunLogs` is the runner-side context/collector used by `@breaklit/core`.
+Applications should use `breaklit.log()` rather than managing recording contexts.

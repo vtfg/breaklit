@@ -1,4 +1,4 @@
-import type { LogEvent, LogOptions } from "@faultkit/instrumentation"
+import type { LogEvent, LogOptions } from "@breaklit/instrumentation"
 
 import type { RandomScenario } from "./random"
 import type { SequenceScenario } from "./sequence"

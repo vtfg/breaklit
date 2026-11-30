@@ -1,8 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises"
 import { createOpenAI } from "@ai-sdk/openai"
-import { faultkit, Reporter } from "@faultkit/core"
-import { faultkit as instrumentation } from "@faultkit/instrumentation"
-import { firecrawl } from "@faultkit/providers"
+import { breaklit, Reporter } from "@breaklit/core"
+import { breaklit as instrumentation } from "@breaklit/instrumentation"
+import { firecrawl } from "@breaklit/providers"
 import { generateText, isStepCount, type LanguageModel, tool } from "ai"
 import { Firecrawl, SdkError } from "firecrawl"
 import { z } from "zod"
@@ -142,7 +142,7 @@ export async function runExamples(model: LanguageModel) {
       publish: false,
     },
   ]) {
-    const report = await faultkit.run({
+    const report = await breaklit.run({
       name: scenario.name,
       execute: ({ signal }) => agent(model, signal),
       providers: [firecrawl({ scrape: scenario.scrape })],

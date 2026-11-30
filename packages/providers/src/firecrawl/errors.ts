@@ -1,4 +1,4 @@
-import type { Scenario } from "@faultkit/core"
+import type { Scenario } from "@breaklit/core"
 
 export interface RateLimitOptions {
   retryAfterSeconds?: number

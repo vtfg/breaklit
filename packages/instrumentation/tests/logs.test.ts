@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 
-import { faultkit, RunLogs } from "../src/main"
+import { breaklit, RunLogs } from "../src/main"
 
 describe("Application instrumentation", () => {
   it("is a synchronous no-op outside a run without inspecting metadata", () => {
@@ -9,8 +9,8 @@ describe("Application instrumentation", () => {
     })
     const data = new Proxy({}, { getOwnPropertyDescriptor: inspect })
 
-    expect(faultkit.log("post.publish.attempt", data)).toBeUndefined()
-    expect(faultkit.log("invalid name", data)).toBeUndefined()
+    expect(breaklit.log("post.publish.attempt", data)).toBeUndefined()
+    expect(breaklit.log("invalid name", data)).toBeUndefined()
     expect(inspect).not.toHaveBeenCalled()
   })
 
@@ -21,12 +21,12 @@ describe("Application instrumentation", () => {
     })
 
     await logs.run(async () => {
-      faultkit.log(
+      breaklit.log(
         "started",
         new Proxy({}, { getOwnPropertyDescriptor: inspect }),
       )
       await Promise.resolve()
-      faultkit.log("finished", { apiKey: "private-key" })
+      breaklit.log("finished", { apiKey: "private-key" })
     })
 
     expect(logs.snapshot()).toEqual([
@@ -68,7 +68,7 @@ describe("Application instrumentation", () => {
     })
 
     logs.run(() =>
-      faultkit.log("post.validated", {
+      breaklit.log("post.validated", {
         postId: "post_test_001",
         count: 2,
         valid: true,
@@ -104,9 +104,9 @@ describe("Application instrumentation", () => {
     })
 
     logs.run(() => {
-      expect(() => faultkit.log("getter", data)).not.toThrow()
+      expect(() => breaklit.log("getter", data)).not.toThrow()
       expect(() =>
-        faultkit.log(
+        breaklit.log(
           "proxy",
           new Proxy(
             {},
@@ -128,9 +128,9 @@ describe("Application instrumentation", () => {
   it("omits oversized metadata using the serialized UTF-8 byte size", () => {
     const logs = new RunLogs({ metadataKeys: ["value"], maxDataBytes: 20 })
     logs.run(() => {
-      faultkit.log("large", { value: "x".repeat(100) })
-      faultkit.log("unicode", { value: "😀😀😀" })
-      faultkit.log("small", { value: 1 })
+      breaklit.log("large", { value: "x".repeat(100) })
+      breaklit.log("unicode", { value: "😀😀😀" })
+      breaklit.log("small", { value: 1 })
     })
 
     expect(logs.snapshot().map((event) => event.dataOmitted)).toEqual([
@@ -144,7 +144,7 @@ describe("Application instrumentation", () => {
   it("detaches captured data from caller mutations and snapshots", () => {
     const logs = new RunLogs({ metadataKeys: ["postId"] })
     const data = { postId: "original" }
-    logs.run(() => faultkit.log("post.validated", data))
+    logs.run(() => breaklit.log("post.validated", data))
     data.postId = "changed"
     const first = logs.snapshot()[0]
     if (first?.data) first.data.postId = "mutated snapshot"
@@ -155,9 +155,9 @@ describe("Application instrumentation", () => {
   it("bounds retained events and counts invalid or excess entries", () => {
     const logs = new RunLogs({ maxEvents: 1 })
     logs.run(() => {
-      faultkit.log("started")
-      faultkit.log("finished")
-      faultkit.log("invalid name")
+      breaklit.log("started")
+      breaklit.log("finished")
+      breaklit.log("invalid name")
     })
     expect(logs.snapshot()).toHaveLength(1)
     expect(logs.dropped).toBe(2)

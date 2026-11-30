@@ -1,7 +1,7 @@
 import dns from "node:dns"
 import { expect, it, vi } from "vitest"
 
-import { faultkit, type ProviderDefinition } from "../src/main"
+import { breaklit, type ProviderDefinition } from "../src/main"
 
 it("reports independent operation counts and response events without request data", async () => {
   vi.spyOn(dns, "lookup").mockImplementation(() => {
@@ -29,7 +29,7 @@ it("reports independent operation counts and response events without request dat
     operations: [{ name: "read", method: "GET", path: "/items", scenario }],
   }
 
-  const report = await faultkit.run({
+  const report = await breaklit.run({
     providers: [first, second],
     execute: async () => {
       await fetch(`${first.origin}/items?token=private-query`, {

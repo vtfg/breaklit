@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import { RequestLimitError, RunTimeoutError } from "../src/limits"
 import { RandomScenario } from "../src/random"
-import { faultkit } from "../src/runner"
+import { breaklit } from "../src/runner"
 import { SequenceScenario } from "../src/sequence"
 
 const endpoint = "https://api.example.test/items"
@@ -22,7 +22,7 @@ describe("Execution limits", () => {
     async (timeoutMs) => {
       const execute = vi.fn(async () => undefined)
 
-      await expect(faultkit.run({ timeoutMs, execute })).rejects.toThrow(
+      await expect(breaklit.run({ timeoutMs, execute })).rejects.toThrow(
         TypeError,
       )
       expect(execute).not.toHaveBeenCalled()
@@ -34,7 +34,7 @@ describe("Execution limits", () => {
     async (maxCalls) => {
       const execute = vi.fn(async () => undefined)
 
-      await expect(faultkit.run({ maxCalls, execute })).rejects.toThrow(
+      await expect(breaklit.run({ maxCalls, execute })).rejects.toThrow(
         TypeError,
       )
       expect(execute).not.toHaveBeenCalled()
@@ -44,7 +44,7 @@ describe("Execution limits", () => {
   it("aborts cooperative work at the deadline with a controlled reason", async () => {
     let signal: AbortSignal | undefined
     const settled = Promise.withResolvers<void>()
-    const report = await faultkit.run({
+    const report = await breaklit.run({
       timeoutMs: 20,
       execute: async (context) => {
         signal = context.signal
@@ -72,7 +72,7 @@ describe("Execution limits", () => {
     const signals: AbortSignal[] = []
 
     for (let run = 0; run < 2; run += 1) {
-      const report = await faultkit.run({
+      const report = await breaklit.run({
         timeoutMs: 20,
         execute: async ({ signal }) => {
           signals.push(signal)
@@ -92,7 +92,7 @@ describe("Execution limits", () => {
   it("detects a deadline exceeded by synchronous work before the timer can run", async () => {
     const now = vi.spyOn(performance, "now").mockReturnValue(0)
 
-    const report = await faultkit.run({
+    const report = await breaklit.run({
       timeoutMs: 10,
       execute: async () => {
         now.mockReturnValue(50)
@@ -127,7 +127,7 @@ describe("Execution limits", () => {
     ]
 
     try {
-      const report = await faultkit.run({
+      const report = await breaklit.run({
         timeoutMs: 100,
         providers,
         execute: async () => {
@@ -154,7 +154,7 @@ describe("Execution limits", () => {
       const snapshot = JSON.stringify(report)
 
       await expect(
-        faultkit.run({ providers, execute: async () => undefined }),
+        breaklit.run({ providers, execute: async () => undefined }),
       ).rejects.toThrow("sequentially")
 
       release.resolve()
@@ -166,7 +166,7 @@ describe("Execution limits", () => {
       expect(globalThis.fetch).toBe(originalFetch)
       expect(dns.lookup).not.toHaveBeenCalled()
 
-      const next = await faultkit.run({
+      const next = await breaklit.run({
         providers,
         execute: async () => (await fetch(endpoint)).status,
       })
@@ -196,7 +196,7 @@ describe("Execution limits", () => {
             ? new RandomScenario({ seed: 42, errors: [success], maxCalls: 3 })
             : success
       let signal: AbortSignal | undefined
-      const report = await faultkit.run({
+      const report = await breaklit.run({
         maxCalls: 1,
         providers: [
           {
@@ -239,7 +239,7 @@ describe("Execution limits", () => {
   )
 
   it("uses the default finite budget for a constant scenario", async () => {
-    const report = await faultkit.run({
+    const report = await breaklit.run({
       providers: [
         {
           id: "fixture",
@@ -267,7 +267,7 @@ describe("Execution limits", () => {
         mode === "random"
           ? new RandomScenario({ seed: 42, errors: [success], maxCalls: 30 })
           : success
-      const report = await faultkit.run({
+      const report = await breaklit.run({
         ...(mode === "single" ? { maxCalls: 30 } : {}),
         providers: [
           {
@@ -303,7 +303,7 @@ describe("Execution limits", () => {
     const settled = Promise.withResolvers<void>()
 
     try {
-      const report = await faultkit.run({
+      const report = await breaklit.run({
         maxCalls: 1,
         timeoutMs: 50,
         providers: [

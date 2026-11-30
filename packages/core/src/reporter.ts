@@ -14,7 +14,7 @@ export class Reporter<T> {
   text(): string {
     const report = this.report
     const lines = [
-      `FaultKit — ${report.name ?? "Workflow"}`,
+      `Breaklit — ${report.name ?? "Workflow"}`,
       `Result: ${report.status.toUpperCase()}`,
       `Workflow: ${report.execution.status}`,
       `Run: ${report.runId}`,

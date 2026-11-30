@@ -1,7 +1,7 @@
 {
-  "name": "@faultkit/providers",
+  "name": "@breaklit/providers",
   "version": "0.1.0",
-  "description": "Provider-specific fault scenarios and success fixtures for FaultKit.",
+  "description": "Provider-specific fault scenarios and success fixtures for Breaklit.",
   "type": "module",
   "sideEffects": false,
   "main": "./dist/main.cjs",
@@ -9,7 +9,7 @@
   "types": "./dist/main.d.ts",
   "exports": {
     ".": {
-      "@faultkit/source": "./src/main.ts",
+      "@breaklit/source": "./src/main.ts",
       "import": {
         "types": "./dist/main.d.ts",
         "default": "./dist/main.js"
@@ -32,7 +32,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@faultkit/core": "workspace:*"
+    "@breaklit/core": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
@@ -43,12 +43,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/vtfg/faultkit.git",
+    "url": "git+https://github.com/vtfg/breaklit.git",
     "directory": "packages/providers"
   },
-  "homepage": "https://github.com/vtfg/faultkit#readme",
+  "homepage": "https://github.com/vtfg/breaklit#readme",
   "bugs": {
-    "url": "https://github.com/vtfg/faultkit/issues"
+    "url": "https://github.com/vtfg/breaklit/issues"
   },
   "publishConfig": {
     "access": "public",

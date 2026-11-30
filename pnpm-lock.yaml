@@ -217,13 +217,13 @@ importers:
       '@ai-sdk/openai':
         specifier: 4.0.125
         version: 4.0.125(zod@4.6.7)
-      '@faultkit/core':
+      '@breaklit/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@faultkit/instrumentation':
+      '@breaklit/instrumentation':
         specifier: workspace:*
         version: link:../../packages/instrumentation
-      '@faultkit/providers':
+      '@breaklit/providers':
         specifier: workspace:*
         version: link:../../packages/providers
       ai:
@@ -248,10 +248,10 @@ importers:
 
   packages/core:
     dependencies:
-      '@faultkit/http':
+      '@breaklit/http':
         specifier: workspace:*
         version: link:../http
-      '@faultkit/instrumentation':
+      '@breaklit/instrumentation':
         specifier: workspace:*
         version: link:../instrumentation
     devDependencies:
@@ -298,7 +298,7 @@ importers:
 
   packages/providers:
     dependencies:
-      '@faultkit/core':
+      '@breaklit/core':
         specifier: workspace:*
         version: link:../core
     devDependencies:

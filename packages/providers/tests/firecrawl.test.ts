@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { setImmediate as nextTurn } from "node:timers/promises"
-import { faultkit, Reporter } from "@faultkit/core"
+import { breaklit, Reporter } from "@breaklit/core"
 import { Firecrawl, SdkError } from "firecrawl"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -98,7 +98,7 @@ describe("Firecrawl scenarios", () => {
   })
 
   it("loads and snapshots a JSON success fixture at configuration time", async () => {
-    const directory = mkdtempSync(join(tmpdir(), "faultkit-fixture-"))
+    const directory = mkdtempSync(join(tmpdir(), "breaklit-fixture-"))
     const path = join(directory, "scrape.json")
 
     try {
@@ -169,7 +169,7 @@ describe("Firecrawl SDK integration", () => {
       backoffFactor: 0,
     })
 
-    const report = await faultkit.run({
+    const report = await breaklit.run({
       providers: [
         firecrawl({
           scrape: firecrawl.scrape.sequence(["bad-gateway", "success"], {
@@ -266,7 +266,7 @@ describe("Firecrawl SDK integration", () => {
       throw new Error("No usable page was returned.")
     }
 
-    const report = await faultkit.run({
+    const report = await breaklit.run({
       providers: [
         firecrawl({
           scrape: firecrawl.scrape.sequence(
@@ -362,7 +362,7 @@ describe("Firecrawl SDK integration", () => {
     const settled = Promise.withResolvers<void>()
 
     try {
-      const report = await faultkit.run({
+      const report = await breaklit.run({
         timeoutMs: 100,
         providers: [
           firecrawl({

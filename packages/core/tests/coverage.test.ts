@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { RandomScenario } from "../src/random"
-import { faultkit } from "../src/runner"
+import { breaklit } from "../src/runner"
 import { SequenceScenario } from "../src/sequence"
 import type { ScenarioDefinition } from "../src/types"
 
@@ -37,7 +37,7 @@ function provider(scenario: ScenarioDefinition) {
 
 describe("Observed coverage", () => {
   it("distinguishes injected faults, unreached sequence steps, and unscheduled catalog errors", async () => {
-    const report = await faultkit.run({
+    const report = await breaklit.run({
       providers: [provider(new SequenceScenario([unavailable, success]))],
       execute: () => fetch(endpoint),
     })
@@ -60,7 +60,7 @@ describe("Observed coverage", () => {
   })
 
   it("evaluates required faults at their operation request positions", async () => {
-    const report = await faultkit.run({
+    const report = await breaklit.run({
       providers: [
         provider(new SequenceScenario([unavailable, rateLimit, success])),
       ],
@@ -98,7 +98,7 @@ describe("Observed coverage", () => {
   })
 
   it("reports selected random outcomes rather than claiming eligible errors were injected", async () => {
-    const report = await faultkit.run({
+    const report = await breaklit.run({
       providers: [
         provider(
           new RandomScenario({
@@ -123,7 +123,7 @@ describe("Observed coverage", () => {
   })
 
   it("reports an eligible random fault as unreached when no operation was called", async () => {
-    const report = await faultkit.run({
+    const report = await breaklit.run({
       providers: [
         provider(new RandomScenario({ seed: 42, errors: [unavailable] })),
       ],
@@ -140,7 +140,7 @@ describe("Observed coverage", () => {
   })
 
   it("marks sequence steps blocked by the request budget without claiming their faults were injected", async () => {
-    const report = await faultkit.run({
+    const report = await breaklit.run({
       maxCalls: 1,
       providers: [provider(new SequenceScenario([success, unavailable]))],
       execute: async () => {

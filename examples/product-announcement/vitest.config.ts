@@ -3,7 +3,7 @@ import { defineConfig } from "vitest/config"
 export default defineConfig({
   ssr: {
     resolve: {
-      conditions: ["@faultkit/source", "node", "import", "default"],
+      conditions: ["@breaklit/source", "node", "import", "default"],
     },
   },
   test: {

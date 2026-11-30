@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-- Add lightweight application logging through `@faultkit/instrumentation` and
-  `faultkit.log()`, with isolated run contexts, metadata controls, and capture limits.
+- Rebrand the project, package scope, and public API as Breaklit and `@breaklit/*`.
+- Add lightweight application logging through `@breaklit/instrumentation` and
+  `breaklit.log()`, with isolated run contexts, metadata controls, and capture limits.
 - Expose ordered logs in assertions and reports, and verify publication milestones
   in the live product-announcement agent.
 
@@ -25,5 +26,5 @@ First release for the Firecrawl scrape testing workflow.
 - Provide ESM/CommonJS packages and declarations for Node.js 26.13.1 or newer.
 
 Compatibility is verified with Firecrawl 4.57.0 and MSW 3.0.8. See the
-[usage guide](https://github.com/vtfg/faultkit#readme) for scenario configuration, replay requirements, data
+[usage guide](https://github.com/vtfg/breaklit#readme) for scenario configuration, replay requirements, data
 handling, and transport/cancellation boundaries.

@@ -1,7 +1,7 @@
 # Product announcement agent
 
 Generate a product launch post from a product page using a live OpenAI model,
-Vercel AI SDK, and the real Firecrawl SDK. FaultKit supplies local product-page
+Vercel AI SDK, and the real Firecrawl SDK. Breaklit supplies local product-page
 responses; publishing stores accepted content in the run result without calling
 a CMS.
 
@@ -32,7 +32,7 @@ pnpm typecheck
 ```
 
 This project declares its own dependencies in `package.json`. Tests and type
-checks resolve FaultKit source exports and run without building the libraries.
+checks resolve Breaklit source exports and run without building the libraries.
 
 ## Workflow
 
@@ -44,7 +44,7 @@ The model chooses when to call two tools:
   The local mock records every attempt and rejects facts that disagree with the
   validated source. It performs no network requests.
 
-The application imports `faultkit.log()` from the lightweight instrumentation
+The application imports `breaklit.log()` from the lightweight instrumentation
 package. It emits `product.verified` after validating source fields,
 `post.publish.attempt` at the publishing boundary, and `post.published` or
 `post.publish.rejected` after the local mock decides. No content, prompts, tool
@@ -69,8 +69,8 @@ boundary that prevents external effects.
 
 Firecrawl 4.57.0 counts total attempts in `maxRetries`, so `1` disables SDK
 retries. Each failure reaches the model as a tool result. AI SDK step summaries
-record model-selected tools separately from FaultKit's HTTP observations; they
-are example-level observations rather than FaultKit tool spans.
+record model-selected tools separately from Breaklit's HTTP observations; they
+are example-level observations rather than Breaklit tool spans.
 
 ## Reports and inference bounds
 

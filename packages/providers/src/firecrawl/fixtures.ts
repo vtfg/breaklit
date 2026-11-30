@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs"
-import type { Scenario } from "@faultkit/core"
+import type { Scenario } from "@breaklit/core"
 
 export interface FirecrawlScrapeFixture {
   markdown: string

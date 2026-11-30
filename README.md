@@ -1,8 +1,8 @@
-# FaultKit
+# Breaklit
 
 Test how your AI agents behave when the APIs they depend on fail — before those failures happen in production.
 
-FaultKit runs asynchronous TypeScript workflows under simulated API failures.
+Breaklit runs asynchronous TypeScript workflows under simulated API failures.
 Configure a provider, choose faults, and assert the application outcome. It works
 with your existing agent function and the real provider SDK.
 
@@ -11,19 +11,10 @@ come from local fixtures; matching requests never fall through to Firecrawl.
 
 ## Installation
 
-Use Node.js 26.13.1 or newer. Install FaultKit as a development dependency:
-
-```sh
-npm install --save-dev @faultkit/core@0.1.0 @faultkit/providers@0.1.0
-```
-
-The minimal test below uses the official Firecrawl SDK, verified at version 4.57.0:
-
-```sh
-npm install firecrawl@4.57.0
-```
-
-`@faultkit/http` is installed automatically as a dependency.
+Use Node.js 26.13.1 or newer. The `@breaklit/*` packages are being prepared for
+publication. For now, use the development checkout and workspace projects below.
+They declare the required library and SDK dependencies, including the official
+Firecrawl SDK, verified at version 4.57.0.
 
 ## Agent examples
 
@@ -39,8 +30,8 @@ endpoints.
 To set up the checkout with its pinned environment:
 
 ```sh
-git clone https://github.com/vtfg/faultkit.git
-cd faultkit
+git clone https://github.com/vtfg/breaklit.git
+cd breaklit
 nvm install
 nvm use
 npm install --global pnpm@12.23.0
@@ -53,12 +44,13 @@ charges. Its tests run offline without credentials.
 
 ## Minimal test
 
-After installing the packages above, save this as `faultkit.mjs` and run
-`node faultkit.mjs`. It uses a placeholder API key and needs no live credentials:
+After setting up the checkout and running `pnpm build`, save this as
+`breaklit.mjs` inside `examples/product-announcement` and run `node breaklit.mjs`
+from that directory. It uses a placeholder API key and needs no live credentials:
 
 ```ts
-import { faultkit, Reporter } from "@faultkit/core"
-import { firecrawl } from "@faultkit/providers"
+import { breaklit, Reporter } from "@breaklit/core"
+import { firecrawl } from "@breaklit/providers"
 import { Firecrawl, SdkError } from "firecrawl"
 
 async function agent() {
@@ -77,7 +69,7 @@ async function agent() {
   }
 }
 
-const report = await faultkit.run({
+const report = await breaklit.run({
   name: "Research fallback",
   execute: () => agent(),
   providers: [firecrawl({ scrape: firecrawl.scrape.rateLimit() })],
@@ -126,7 +118,7 @@ initial attempt: `1` makes one attempt, while `0` makes no request.
 
 Network and malformed responses also reach this SDK as `SdkError`. An incomplete
 success response resolves to an empty object, so output assertions matter even
-when the SDK does not throw. FaultKit preserves these SDK behaviors.
+when the SDK does not throw. Breaklit preserves these SDK behaviors.
 
 ### Explicit sequences
 
@@ -225,20 +217,20 @@ requirements alone do not prove workflow correctness.
 
 ## Application logs (unreleased)
 
-The development checkout adds a small `@faultkit/instrumentation` package for
+The development checkout adds a small `@breaklit/instrumentation` package for
 application milestones. It has no runtime package dependencies and is separate
-from the testing engine. This API is not in the published 0.1.0 release.
+from the testing engine. The packages are awaiting publication.
 
 ```ts
-import { faultkit } from "@faultkit/instrumentation"
+import { breaklit } from "@breaklit/instrumentation"
 
 async function publishPost() {
-  faultkit.log("post.publish.attempt")
+  breaklit.log("post.publish.attempt")
 }
 ```
 
 Logging is synchronous and does nothing outside an active workflow. The core
-runner also exposes `faultkit.log()`. Existing assertions can inspect ordered
+runner also exposes `breaklit.log()`. Existing assertions can inspect ordered
 `logs`, for example:
 
 ```ts
@@ -326,7 +318,7 @@ overrides must match the configured protected origin; the Firecrawl adapter uses
 the SDK's default `https://api.firecrawl.dev` origin.
 
 Configuration errors, unmatched protected requests, and broken/exhausted mocks
-reject `faultkit.run()`; they are distinct from SDK failures captured in an
+reject `breaklit.run()`; they are distinct from SDK failures captured in an
 execution report. The supported runtime is Node.js 26.13.1 or newer, with ESM and
 CommonJS build outputs. Compatibility is tested with Firecrawl 4.57.0 and MSW 3.0.8.
 
@@ -369,8 +361,7 @@ frameworks.
 validating them. Core, HTTP, instrumentation, and providers use the same version;
 install their matching tarballs together when testing a release candidate outside
 this checkout. This command prepares local artifacts without publishing them.
-Instrumentation and the new logging API remain unreleased; the next release
-must use a new version for packages already published at 0.1.0.
+The `@breaklit/*` packages are awaiting publication; packing does not publish them.
 
 Release notes are maintained in [CHANGELOG.md](CHANGELOG.md).
 After publishing the matching npm packages, pushing a `v<version>` tag creates a

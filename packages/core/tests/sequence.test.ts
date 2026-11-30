@@ -1,7 +1,7 @@
 import dns from "node:dns"
 import { describe, expect, it, vi } from "vitest"
 
-import { faultkit } from "../src/runner"
+import { breaklit } from "../src/runner"
 import { SequenceExhaustedError, SequenceScenario } from "../src/sequence"
 
 const failure = {
@@ -50,7 +50,7 @@ describe("Scenario sequences", () => {
     })
 
     const scenario = new SequenceScenario([failure, success])
-    const report = await faultkit.run({
+    const report = await breaklit.run({
       providers: [
         {
           id: "fixture",
@@ -106,7 +106,7 @@ describe("Scenario sequences", () => {
     })
 
     await expect(
-      faultkit.run({
+      breaklit.run({
         providers: [
           {
             id: "fixture",

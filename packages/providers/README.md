@@ -1,10 +1,10 @@
-# @faultkit/providers
+# @breaklit/providers
 
-Provider-specific fault scenarios and local success fixtures for FaultKit.
+Provider-specific fault scenarios and local success fixtures for Breaklit.
 
 The implemented adapter is `firecrawl({ scrape: scenario })`. It supports rate
 limits, server errors, network failures, malformed/incomplete responses,
 deterministic sequences, and seeded random faults.
 
-See the [Firecrawl guide](https://github.com/vtfg/faultkit#firecrawl-scenarios) for
+See the [Firecrawl guide](https://github.com/vtfg/breaklit#firecrawl-scenarios) for
 the supported catalog, SDK compatibility, fixtures, and coverage semantics.

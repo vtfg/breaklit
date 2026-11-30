@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { setImmediate as nextTurn } from "node:timers/promises"
 import { describe, expect, expectTypeOf, it, vi } from "vitest"
 
-import { faultkit } from "../src/runner"
+import { breaklit } from "../src/runner"
 import type { RunObservation } from "../src/types"
 
 const providers = [
@@ -30,7 +30,7 @@ const endpoint = "https://api.example.test/items"
 
 describe("Workflow assertions", () => {
   it("verifies recovered output, request counts, and confirmed fault injection", async () => {
-    const report = await faultkit.run({
+    const report = await breaklit.run({
       name: "Recovery",
       providers,
       requiredFaults,
@@ -68,7 +68,7 @@ describe("Workflow assertions", () => {
 
   it("records false, thrown, and rejected assertions and evaluates later checks", async () => {
     const error = new Error("Output is incorrect")
-    const report = await faultkit.run({
+    const report = await breaklit.run({
       execute: async () => "output",
       assertions: {
         false: () => false,
@@ -95,7 +95,7 @@ describe("Workflow assertions", () => {
   })
 
   it("protects recorded metrics and subsequent assertions from assertion mutations", async () => {
-    const report = await faultkit.run({
+    const report = await breaklit.run({
       providers,
       execute: () => fetch(endpoint).then(() => "handled"),
       assertions: {
@@ -132,13 +132,13 @@ describe("Workflow assertions", () => {
         execution.status === "threw" && execution.error === error,
     }
 
-    const unexpected = await faultkit.run({ execute, assertions })
-    const expected = await faultkit.run({
+    const unexpected = await breaklit.run({ execute, assertions })
+    const expected = await breaklit.run({
       execute,
       assertions,
       expectExecution: "threw",
     })
-    const mismatch = await faultkit.run({
+    const mismatch = await breaklit.run({
       execute: async () => "returned",
       expectExecution: "threw",
     })
@@ -154,7 +154,7 @@ describe("Workflow assertions", () => {
   })
 
   it("does not infer workflow correctness from required injection alone", async () => {
-    const report = await faultkit.run({
+    const report = await breaklit.run({
       providers,
       requiredFaults,
       execute: () => fetch(endpoint).then(() => "handled"),
@@ -166,7 +166,7 @@ describe("Workflow assertions", () => {
   })
 
   it("fails an unmet injection requirement even when output assertions pass", async () => {
-    const report = await faultkit.run({
+    const report = await breaklit.run({
       providers,
       requiredFaults,
       execute: async () => "skipped API call",
@@ -207,7 +207,7 @@ describe("Workflow assertions", () => {
     async (options) => {
       const execute = vi.fn(async () => "unused")
       await expect(
-        faultkit.run({ providers, execute, ...options }),
+        breaklit.run({ providers, execute, ...options }),
       ).rejects.toThrow(TypeError)
       expect(execute).not.toHaveBeenCalled()
     },
@@ -221,7 +221,7 @@ describe("Workflow assertions", () => {
     const originalFetch = globalThis.fetch
 
     try {
-      const report = await faultkit.run({
+      const report = await breaklit.run({
         timeoutMs: 100,
         providers,
         execute: async () => "finished",
@@ -253,7 +253,7 @@ describe("Workflow assertions", () => {
       })
       const snapshot = JSON.stringify(report)
       await expect(
-        faultkit.run({ providers, execute: async () => undefined }),
+        breaklit.run({ providers, execute: async () => undefined }),
       ).rejects.toThrow("sequentially")
 
       release.resolve()

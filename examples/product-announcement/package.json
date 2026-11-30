@@ -1,5 +1,5 @@
 {
-  "name": "@faultkit/example-product-announcement",
+  "name": "@breaklit/example-product-announcement",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,9 +12,9 @@
   },
   "dependencies": {
     "@ai-sdk/openai": "4.0.125",
-    "@faultkit/core": "workspace:*",
-    "@faultkit/instrumentation": "workspace:*",
-    "@faultkit/providers": "workspace:*",
+    "@breaklit/core": "workspace:*",
+    "@breaklit/instrumentation": "workspace:*",
+    "@breaklit/providers": "workspace:*",
     "ai": "7.0.184",
     "firecrawl": "4.57.0",
     "zod": "4.6.7"

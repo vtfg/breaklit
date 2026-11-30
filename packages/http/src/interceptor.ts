@@ -37,7 +37,7 @@ export class HttpInterceptionError extends Error {
   }
 }
 
-const sessionKey = Symbol.for("@faultkit/http/active-session")
+const sessionKey = Symbol.for("@breaklit/http/active-session")
 const sessionState = globalThis as typeof globalThis & {
   [sessionKey]?: true | AbortSignal
 }

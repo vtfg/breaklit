@@ -21,7 +21,7 @@ export interface LogOptions {
   maxDataBytes?: number
 }
 
-const contextKey = Symbol.for("@faultkit/instrumentation.context")
+const contextKey = Symbol.for("@breaklit/instrumentation.context")
 const state = globalThis as typeof globalThis & {
   [contextKey]?: AsyncLocalStorage<RunLogs>
 }
@@ -172,7 +172,7 @@ export class RunLogs {
   }
 }
 
-export const faultkit = {
+export const breaklit = {
   log(name: string, data?: unknown): void {
     context.getStore()?.record(name, data)
   },

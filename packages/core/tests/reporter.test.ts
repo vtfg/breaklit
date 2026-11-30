@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { Reporter } from "../src/reporter"
-import { faultkit } from "../src/runner"
+import { breaklit } from "../src/runner"
 import { SequenceScenario } from "../src/sequence"
 
 const unavailable = {
@@ -15,7 +15,7 @@ const success = {
 
 describe("Report formatting", () => {
   it("formats verification, actual fault positions, sequence coverage, and the timeline", async () => {
-    const report = await faultkit.run({
+    const report = await breaklit.run({
       name: "Fallback workflow",
       providers: [
         {
@@ -43,7 +43,7 @@ describe("Report formatting", () => {
     const text = reporter.text()
 
     expect(reporter.exitCode).toBe(0)
-    expect(text).toContain("FaultKit — Fallback workflow")
+    expect(text).toContain("Breaklit — Fallback workflow")
     expect(text).toContain("Result: PASSED")
     expect(text).toContain("unavailable: exercised (#1)")
     expect(text).toContain("Step #2 success: not-reached")
@@ -57,7 +57,7 @@ describe("Report formatting", () => {
     const error = Object.assign(new Error("Workflow rejected"), {
       request: { headers: { authorization: "private-credential" } },
     })
-    const report = await faultkit.run({
+    const report = await breaklit.run({
       execute: async () => {
         throw error
       },
@@ -90,7 +90,7 @@ describe("Report formatting", () => {
 
   it("keeps unverified workflows distinguishable from passes in both formats", async () => {
     const reporter = new Reporter(
-      await faultkit.run({ execute: async () => "finished" }),
+      await breaklit.run({ execute: async () => "finished" }),
     )
 
     expect(reporter.text()).toContain("Result: UNVERIFIED")

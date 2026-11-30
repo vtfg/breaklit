@@ -1,12 +1,12 @@
 import { setImmediate as nextTurn } from "node:timers/promises"
-import { faultkit as instrumentation } from "@faultkit/instrumentation"
+import { breaklit as instrumentation } from "@breaklit/instrumentation"
 import { describe, expect, it } from "vitest"
 
-import { faultkit, Reporter } from "../src/main"
+import { breaklit, Reporter } from "../src/main"
 
 describe("Run-scoped application logs", () => {
   it("exposes workflow logs to assertions and JSON/console reports", async () => {
-    const report = await faultkit.run({
+    const report = await breaklit.run({
       logging: { metadataKeys: ["count", "apiKey"] },
       execute: async () => {
         instrumentation.log("product.verified", {
@@ -14,7 +14,7 @@ describe("Run-scoped application logs", () => {
           apiKey: "private-key",
         })
         await nextTurn()
-        faultkit.log("post.publish.attempt")
+        breaklit.log("post.publish.attempt")
         return "published"
       },
       assertions: {
@@ -40,7 +40,7 @@ describe("Run-scoped application logs", () => {
   it("isolates interleaved runs and gives each run its own sequence", async () => {
     const reports = await Promise.all(
       ["first", "second"].map((name) =>
-        faultkit.run({
+        breaklit.run({
           execute: async () => {
             instrumentation.log(`${name}.started`)
             await nextTurn()
@@ -65,10 +65,10 @@ describe("Run-scoped application logs", () => {
   })
 
   it("restores the parent context after a nested run", async () => {
-    const outer = await faultkit.run({
+    const outer = await breaklit.run({
       execute: async () => {
         instrumentation.log("outer.started")
-        const inner = await faultkit.run({
+        const inner = await breaklit.run({
           execute: async () => instrumentation.log("inner"),
           assertions: {
             "assertion logging cannot leak to parent": () =>
@@ -92,7 +92,7 @@ describe("Run-scoped application logs", () => {
 
   it("preserves logs and original errors when workflow execution fails", async () => {
     const error = new Error("Workflow rejected")
-    const report = await faultkit.run({
+    const report = await breaklit.run({
       execute: async () => {
         instrumentation.log("post.publish.attempt")
         throw error
@@ -106,7 +106,7 @@ describe("Run-scoped application logs", () => {
   })
 
   it("keeps assertions from changing later checks or the report's logs", async () => {
-    const report = await faultkit.run({
+    const report = await breaklit.run({
       logging: { metadataKeys: ["count"] },
       execute: async () =>
         instrumentation.log("product.verified", { count: 2 }),
@@ -127,7 +127,7 @@ describe("Run-scoped application logs", () => {
   it("ignores detached logs after execution has settled", async () => {
     const release = Promise.withResolvers<void>()
     let late: Promise<void> | undefined
-    const report = await faultkit.run({
+    const report = await breaklit.run({
       execute: async () => {
         instrumentation.log("started")
         late = release.promise.then(() => instrumentation.log("late"))
@@ -142,7 +142,7 @@ describe("Run-scoped application logs", () => {
   it("freezes logs at timeout even if the callback ignores cancellation", async () => {
     const release = Promise.withResolvers<void>()
     const settled = Promise.withResolvers<void>()
-    const report = await faultkit.run({
+    const report = await breaklit.run({
       timeoutMs: 30,
       execute: async () => {
         instrumentation.log("started")
@@ -161,7 +161,7 @@ describe("Run-scoped application logs", () => {
   })
 
   it("fails a run with dropped logs even if an absence assertion passes", async () => {
-    const report = await faultkit.run({
+    const report = await breaklit.run({
       logging: { maxEvents: 1 },
       execute: async () => {
         instrumentation.log("product.verified")

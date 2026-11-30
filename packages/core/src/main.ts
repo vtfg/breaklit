@@ -1,4 +1,4 @@
-export type { LogData, LogEvent, LogOptions } from "@faultkit/instrumentation"
+export type { LogData, LogEvent, LogOptions } from "@breaklit/instrumentation"
 
 export { RequestLimitError, RunTimeoutError } from "./limits"
 export {
@@ -8,7 +8,7 @@ export {
   SeededRandom,
 } from "./random"
 export { Reporter } from "./reporter"
-export { faultkit } from "./runner"
+export { breaklit } from "./runner"
 export { SequenceExhaustedError, SequenceScenario } from "./sequence"
 export type {
   Assertion,
