@@ -268,6 +268,40 @@ Reports include the run name and duration, scenario settings and seeds, operatio
 counters, a request timeline, assertion results, and fault/sequence coverage.
 Development reports also include `runId`, application `logs`, and `droppedLogs`,
 with separate application-log labels in terminal output.
+
+### Local HTML viewer
+
+`Reporter.html()` creates a standalone offline viewer from the same sanitized
+data as `Reporter.json()`:
+
+```ts
+import { writeFile } from "node:fs/promises"
+
+await writeFile("report.html", new Reporter(report).html())
+```
+
+Open the file in a browser. **Open report JSON** loads another existing run
+report locally, without uploading it. The viewer includes status and duration,
+assertion outcomes and recorded errors, a filterable HTTP/application-log
+timeline, coverage, budgets, and scenario replay settings. Coverage request
+links reveal the matching timeline entry. Assertions do not record causal links
+to individual events; the viewer offers the shared observed evidence without
+guessing which event caused a check to fail.
+
+New reports include schema version `1`, the configured deadline, adapter
+versions when provided, and success-fixture fingerprints. Firecrawl fixture IDs
+are SHA-256 fingerprints of the serialized local response, rather than paths or
+fixture contents. Sequence and random scenarios preserve their configured IDs.
+Keep the original fixtures to replay a workflow. Older reports without this
+metadata still open and display missing values as not recorded; absent log/trace
+data is unobserved, not proof that no action happened.
+
+The viewer has no external assets, telemetry, server, or runtime dependencies.
+It blocks network connections and renders report strings as text. It uses the
+same log redaction and error summaries as JSON; application-owned results remain
+included and can contain sensitive data. HTML generation and JSON imports are
+limited to 10 MiB of JSON. A report's size, timestamps, and displayed event order
+do not establish model reliability or causality.
 Coverage distinguishes `exercised`, `not-reached`, `not-scheduled`, and
 `budget-exceeded`. Configuring a fault does not count as injecting it.
 

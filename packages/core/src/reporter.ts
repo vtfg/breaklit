@@ -1,3 +1,4 @@
+import { reportHtml } from "./html"
 import type { RunReport } from "./types"
 
 export class Reporter<T> {
@@ -121,6 +122,10 @@ export class Reporter<T> {
       null,
       2,
     )
+  }
+
+  html(): string {
+    return reportHtml(this.json())
   }
 
   private error(error: unknown): unknown {

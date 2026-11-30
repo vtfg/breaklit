@@ -7,6 +7,7 @@ import {
   SequenceScenario,
 } from "@breaklit/core"
 
+import packageInfo from "../package.json" with { type: "json" }
 import {
   FirecrawlErrorScenario,
   type FirecrawlScrapeError,
@@ -42,6 +43,7 @@ export interface FirecrawlRandomOptions extends RandomOptions {
 export function firecrawl({ scrape }: FirecrawlOptions): ProviderDefinition {
   return {
     id: "firecrawl",
+    adapterVersion: packageInfo.version,
     origin: "https://api.firecrawl.dev",
     operations: [
       {

@@ -77,6 +77,30 @@ describe("Firecrawl scenarios", () => {
     }
   })
 
+  it("identifies fixture snapshots by content without recording their source paths", () => {
+    const directory = mkdtempSync(join(tmpdir(), "breaklit-fixture-id-"))
+    const path = join(directory, "private-fixture.json")
+    const fixture = { markdown: "# Local fixture" }
+    try {
+      writeFileSync(path, JSON.stringify(fixture))
+      const direct = firecrawl.scrape.success(fixture)
+      const sequence = firecrawl.scrape.sequence(["success"], {
+        successFixture: path,
+      })
+      const random = firecrawl.scrape.random({ seed: 42, successFixture: path })
+      expect(direct.fixtureId).toMatch(/^sha256:[a-f0-9]{64}$/)
+      expect(sequence.fixtureIds).toEqual([direct.fixtureId])
+      expect(random.fixtureIds).toEqual([direct.fixtureId])
+      writeFileSync(path, JSON.stringify({ markdown: "# Changed fixture" }))
+      expect(firecrawl.scrape.success(path).fixtureId).not.toBe(
+        direct.fixtureId,
+      )
+      expect(JSON.stringify(sequence.fixtureIds)).not.toContain(directory)
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
+  })
+
   it("rejects invalid random error selections before execution", () => {
     expect(() => firecrawl.scrape.random({ errors: [] })).toThrow(TypeError)
     expect(() =>

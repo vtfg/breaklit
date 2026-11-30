@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
 import type { Scenario } from "@breaklit/core"
 
@@ -26,6 +27,7 @@ const scrapeSuccessFixture: FirecrawlScrapeFixture = {
 /** https://docs.firecrawl.dev/api-reference/endpoint/scrape — v2 markdown response data. */
 export class FirecrawlSuccessScenario implements Scenario {
   readonly id = "success"
+  readonly fixtureId: string
   private readonly body: string
 
   constructor(fixture: FirecrawlScrapeFixtureSource = scrapeSuccessFixture) {
@@ -82,6 +84,7 @@ export class FirecrawlSuccessScenario implements Scenario {
     }
 
     this.body = JSON.stringify({ success: true, data })
+    this.fixtureId = `sha256:${createHash("sha256").update(this.body).digest("hex")}`
   }
 
   response(): Response {

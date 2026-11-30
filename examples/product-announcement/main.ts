@@ -205,6 +205,7 @@ if (import.meta.main) {
   for (const [index, report] of reports.entries()) {
     const reporter = new Reporter(report)
     await writeFile(`artifacts/live-agent/${index + 1}.json`, reporter.json())
+    await writeFile(`artifacts/live-agent/${index + 1}.html`, reporter.html())
     console.log(reporter.text())
 
     if (report.execution.status === "returned") {

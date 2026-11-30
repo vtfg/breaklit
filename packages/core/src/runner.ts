@@ -57,92 +57,101 @@ async function run<T>({
   let timeout: RunMetrics["timeout"]
   let execution: RunReport<T>["execution"] | undefined
 
-  const mocks = providers.flatMap(({ id: provider, origin, operations }) =>
-    operations.map(({ name: operation, method, path, scenario, catalog }) => {
-      const operationMaxCalls =
-        "maxCalls" in scenario
-          ? Math.min(maxCalls ?? Infinity, scenario.maxCalls)
-          : (maxCalls ?? 20)
+  const mocks = providers.flatMap(
+    ({ id: provider, origin, operations, adapterVersion }) =>
+      operations.map(({ name: operation, method, path, scenario, catalog }) => {
+        const operationMaxCalls =
+          "maxCalls" in scenario
+            ? Math.min(maxCalls ?? Infinity, scenario.maxCalls)
+            : (maxCalls ?? 20)
 
-      counters.register(provider, operation)
-      scenarios.push({
-        provider,
-        operation,
-        scenario: scenario.id,
-        maxCalls: operationMaxCalls,
-        ...(catalog ? { catalog: [...catalog] } : {}),
-        ...("outcomes" in scenario ? { steps: [...scenario.outcomes] } : {}),
-        ...("seed" in scenario
-          ? {
-              seed: scenario.seed,
-              failureRate: scenario.failureRate,
-              errors: [...scenario.errors],
-            }
-          : {}),
-      })
-
-      return {
-        method,
-        url: new URL(path, origin).href,
-        onResponse: requests.injected,
-        respond: (request: Request) => {
-          const requestStartedAt = performance.now()
-          const event: RequestEvent = {
-            provider,
-            operation,
-            number: counters.increment(provider, operation),
-            method: method.toUpperCase(),
-            scenario: scenario.id,
-            startedAtMs: requestStartedAt - startedAt,
-            durationMs: 0,
-          }
-
-          requests.record(request, event)
-
-          try {
-            let selected = scenario
-
-            if ("seed" in selected) {
-              event.seed = selected.seed
-            }
-
-            if (event.number > operationMaxCalls) {
-              throw new RequestLimitError(event.number, operationMaxCalls)
-            }
-
-            if ("step" in selected) {
-              selected = selected.step(event.number)
-              event.outcome = selected.id
-            }
-
-            if (catalog?.includes(selected.id)) event.fault = selected.id
-
-            const response = selected.response()
-
-            if (response.type === "error") event.transport = "network-error"
-            else event.status = response.status
-
-            return response
-          } catch (error) {
-            if (error instanceof RequestLimitError) {
-              limit ??= {
-                code: error.code,
-                provider,
-                operation,
-                number: error.number,
-                maxCalls: error.maxCalls,
+        counters.register(provider, operation)
+        const fixtureIds =
+          "fixtureIds" in scenario
+            ? scenario.fixtureIds
+            : scenario.fixtureId
+              ? [scenario.fixtureId]
+              : []
+        scenarios.push({
+          provider,
+          operation,
+          scenario: scenario.id,
+          maxCalls: operationMaxCalls,
+          ...(adapterVersion ? { adapterVersion } : {}),
+          ...(fixtureIds.length ? { fixtureIds: [...fixtureIds] } : {}),
+          ...(catalog ? { catalog: [...catalog] } : {}),
+          ...("outcomes" in scenario ? { steps: [...scenario.outcomes] } : {}),
+          ...("seed" in scenario
+            ? {
+                seed: scenario.seed,
+                failureRate: scenario.failureRate,
+                errors: [...scenario.errors],
               }
-              event.error = error.code
-              controller.abort(error)
+            : {}),
+        })
+
+        return {
+          method,
+          url: new URL(path, origin).href,
+          onResponse: requests.injected,
+          respond: (request: Request) => {
+            const requestStartedAt = performance.now()
+            const event: RequestEvent = {
+              provider,
+              operation,
+              number: counters.increment(provider, operation),
+              method: method.toUpperCase(),
+              scenario: scenario.id,
+              startedAtMs: requestStartedAt - startedAt,
+              durationMs: 0,
             }
 
-            throw error
-          } finally {
-            event.durationMs = performance.now() - requestStartedAt
-          }
-        },
-      }
-    }),
+            requests.record(request, event)
+
+            try {
+              let selected = scenario
+
+              if ("seed" in selected) {
+                event.seed = selected.seed
+              }
+
+              if (event.number > operationMaxCalls) {
+                throw new RequestLimitError(event.number, operationMaxCalls)
+              }
+
+              if ("step" in selected) {
+                selected = selected.step(event.number)
+                event.outcome = selected.id
+              }
+
+              if (catalog?.includes(selected.id)) event.fault = selected.id
+
+              const response = selected.response()
+
+              if (response.type === "error") event.transport = "network-error"
+              else event.status = response.status
+
+              return response
+            } catch (error) {
+              if (error instanceof RequestLimitError) {
+                limit ??= {
+                  code: error.code,
+                  provider,
+                  operation,
+                  number: error.number,
+                  maxCalls: error.maxCalls,
+                }
+                event.error = error.code
+                controller.abort(error)
+              }
+
+              throw error
+            } finally {
+              event.durationMs = performance.now() - requestStartedAt
+            }
+          },
+        }
+      }),
   )
 
   const coverage = new Coverage(scenarios, requiredFaults)
@@ -262,6 +271,8 @@ async function run<T>({
 
   return {
     ...metrics,
+    schemaVersion: 1,
+    timeoutMs,
     ...(name === undefined ? {} : { name }),
     status: failed ? "failed" : results.length ? "passed" : "unverified",
     execution: outcome,

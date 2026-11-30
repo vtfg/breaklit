@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a standalone offline HTML report viewer with local JSON loading, timeline
+  filters, assertions, coverage evidence links, and replay metadata.
 - Rebrand the project, package scope, and public API as Breaklit and `@breaklit/*`.
 - Add lightweight application logging through `@breaklit/instrumentation` and
   `breaklit.log()`, with isolated run contexts, metadata controls, and capture limits.

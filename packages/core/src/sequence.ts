@@ -17,6 +17,7 @@ export class SequenceExhaustedError extends Error {
 export class SequenceScenario {
   readonly id = "sequence"
   readonly outcomes: readonly string[]
+  readonly fixtureIds: readonly string[]
   private readonly steps: readonly Scenario[]
 
   constructor(steps: readonly Scenario[]) {
@@ -26,6 +27,11 @@ export class SequenceScenario {
 
     this.steps = [...steps]
     this.outcomes = steps.map((step) => step.id)
+    this.fixtureIds = [
+      ...new Set(
+        steps.flatMap((step) => (step.fixtureId ? [step.fixtureId] : [])),
+      ),
+    ]
   }
 
   step(number: number): Scenario {

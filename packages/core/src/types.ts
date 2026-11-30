@@ -5,6 +5,7 @@ import type { SequenceScenario } from "./sequence"
 
 export interface Scenario {
   id: string
+  fixtureId?: string
   response(): Response
 }
 
@@ -20,6 +21,7 @@ export interface ProviderOperation {
 
 export interface ProviderDefinition {
   id: string
+  adapterVersion?: string
   origin: string
   operations: readonly ProviderOperation[]
 }
@@ -65,6 +67,8 @@ export interface RequestEvent {
 
 export interface ScenarioConfiguration {
   provider: string
+  adapterVersion?: string
+  fixtureIds?: readonly string[]
   operation: string
   scenario: string
   seed?: number
@@ -157,6 +161,8 @@ export interface AssertionResult {
 }
 
 export interface RunReport<T> extends RunObservation<T> {
+  schemaVersion?: 1
+  timeoutMs?: number
   durationMs: number
   name?: string
   status: "passed" | "failed" | "unverified"

@@ -75,10 +75,17 @@ are example-level observations rather than Breaklit tool spans.
 ## Reports and inference bounds
 
 `pnpm start` prints assertion reports, tool summaries, accepted posts, and token
-usage. JSON reports are written to this project's ignored `artifacts/live-agent/`
-directory. The command exits nonzero if a contract fails. Reports omit prompts
+usage. JSON and standalone HTML reports are written to this project's ignored
+`artifacts/live-agent/` directory. Open `1.html`, `2.html`, or `3.html` in a browser
+to inspect the corresponding scenario, or use the HTML file's **Open report JSON**
+picker to load another report locally. The command exits nonzero if a contract fails. Reports omit prompts
 and raw SDK request/response objects; generated posts are explicitly included as
 application-owned result data.
+
+The HTML viewer distinguishes HTTP requests from application logs; it does not
+interpret SDK retries as logical tool calls. Its coverage links point to observed
+requests, and replay details include the adapter version, configured deadline,
+and success-fixture fingerprint when available. No local server is required.
 
 Running the agent incurs OpenAI inference charges and produces nondeterministic
 results. Each scenario allows six model steps, up to 2,048 output tokens per
