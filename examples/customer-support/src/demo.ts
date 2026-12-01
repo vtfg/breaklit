@@ -162,26 +162,31 @@ export async function runSupportRequest(
 }
 
 export async function createDemoApp(model: LanguageModel) {
+  if (process.env.FIRECRAWL_API_URL)
+    throw new Error(
+      "Remova FIRECRAWL_API_URL para usar a origem padrão protegida do Firecrawl.",
+    )
   const preflight = await breaklit.run({
     name: "Verificação prévia do transporte do Firecrawl",
     providers: [firecrawl({ scrape: policyScenario("normal") })],
     execute: () =>
-      new Firecrawl({ apiKey: demoFirecrawlKey, maxRetries: 1 }).scrape(
-        policyUrl,
-        { formats: ["markdown"] },
-      ),
+      new Firecrawl({
+        apiKey: demoFirecrawlKey,
+        maxRetries: 1,
+        timeoutMs: 5_000,
+      }).scrape(policyUrl, { formats: ["markdown"] }),
     assertions: {
-      "confirma a interceptação do SDK real do Firecrawl": ({
-        requests,
-        execution,
-      }) =>
-        requests.some((request) => request.injected) &&
+      "confirma a interceptação do SDK real do Firecrawl": ({ requests }) =>
+        requests.some((request) => request.injected),
+      "confirma que o SDK recebeu a política": ({ execution }) =>
         execution.status === "returned" &&
         Boolean(execution.value.markdown?.trim()),
     },
   })
   if (preflight.status !== "passed")
-    throw new Error("Falha na verificação prévia do transporte do Firecrawl")
+    throw new Error(
+      `Falha na verificação prévia do transporte do Firecrawl\n${new Reporter(preflight).text()}`,
+    )
 
   const conversations = new Map<string, Conversation>()
   const pending = new Map<
