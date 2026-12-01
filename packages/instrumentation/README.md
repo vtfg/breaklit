@@ -2,7 +2,10 @@
 
 Run-scoped application events for Breaklit, with no framework, HTTP interception,
 or other runtime package dependencies. Requires Node.js 26.13.1 or newer.
-This package is part of the unreleased development checkout.
+
+```sh
+pnpm add @breaklit/instrumentation
+```
 
 ```ts
 import { breaklit } from "@breaklit/instrumentation"

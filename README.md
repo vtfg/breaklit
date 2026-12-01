@@ -11,10 +11,13 @@ come from local fixtures; matching requests never fall through to Firecrawl.
 
 ## Installation
 
-Use Node.js 26.13.1 or newer. The `@breaklit/*` packages are being prepared for
-publication. For now, use the development checkout and workspace projects below.
-They declare the required library and SDK dependencies, including the official
-Firecrawl SDK, verified at version 4.57.0.
+Use Node.js 26.13.1 or newer. Install the test runner, provider adapter, and
+official Firecrawl SDK (verified at version 4.57.0):
+
+```sh
+pnpm add -D @breaklit/core @breaklit/providers
+pnpm add firecrawl@4.57.0
+```
 
 ## Agent examples
 
@@ -45,9 +48,8 @@ charges. Its tests run offline without credentials.
 
 ## Minimal test
 
-After setting up the checkout and running `pnpm build`, save this as
-`breaklit.mjs` inside `examples/product-announcement` and run `node breaklit.mjs`
-from that directory. It uses a placeholder API key and needs no live credentials:
+After installing the packages, save this as `breaklit.mjs` and run
+`node breaklit.mjs`. It uses a placeholder API key and needs no live credentials:
 
 ```ts
 import { breaklit, Reporter } from "@breaklit/core"
@@ -225,11 +227,14 @@ operations. Add `number` to require injection at a particular operation request
 position. A missing required fault fails even if output checks pass; fulfilled
 requirements alone do not prove workflow correctness.
 
-## Application logs (unreleased)
+## Application logs
 
-The development checkout adds a small `@breaklit/instrumentation` package for
-application milestones. It has no runtime package dependencies and is separate
-from the testing engine. The packages are awaiting publication.
+Install `@breaklit/instrumentation` in the application to record milestones.
+It has no runtime package dependencies and is separate from the testing engine:
+
+```sh
+pnpm add @breaklit/instrumentation
+```
 
 ```ts
 import { breaklit } from "@breaklit/instrumentation"
@@ -403,11 +408,11 @@ frameworks.
 
 ## Release preparation
 
-`pnpm pack:release` writes the `0.1.0` tarballs to `artifacts/` after building and
+`pnpm pack:release` writes the `0.1.1` tarballs to `artifacts/` after building and
 validating them. Core, HTTP, instrumentation, and providers use the same version;
 install their matching tarballs together when testing a release candidate outside
 this checkout. This command prepares local artifacts without publishing them.
-The `@breaklit/*` packages are awaiting publication; packing does not publish them.
+Published packages are available on npm; packing does not publish them.
 
 Release notes are maintained in [CHANGELOG.md](CHANGELOG.md).
 After publishing the matching npm packages, pushing a `v<version>` tag creates a

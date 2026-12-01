@@ -1,6 +1,6 @@
 {
   "name": "@breaklit/core",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Run asynchronous workflows under API faults and verify their outcomes.",
   "type": "module",
   "sideEffects": false,

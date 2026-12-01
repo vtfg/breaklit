@@ -2,8 +2,23 @@
 
 ## Unreleased
 
-- Intercept HTTP requests made through cached fetch and HTTPS methods, retaining
-  protected-origin guards when MSW initiator metadata is unavailable.
+## 0.1.1 — 2026-12-01
+
+- Fix interception of requests made through cached native `fetch` and HTTPS
+  methods when MSW initiator metadata is unavailable. Configured mocks and
+  protected-origin guards now handle these requests instead of forwarding them.
+- Use MSW's general HTTP interceptor with `@mswjs/interceptors` pinned to 0.45.14,
+  and verify cached requests without provider DNS access.
+- Align all four library packages at 0.1.1 so core and providers use the corrected
+  HTTP package.
+- Fix the customer-support example's Vercel entry point, Node type resolution,
+  asset configuration, and startup diagnostics.
+- Update installation and logging documentation to reflect npm availability.
+
+## 0.1.0 — 2026-11-28
+
+Initial MVP prepared November 28; the `@breaklit/*` packages were published
+November 30 with application logging, HTML reports, and custom providers.
 
 - Add The Sneaker Store support showcase in Brazilian Portuguese with Hono, a floating chat, live OpenAI
   decisions, next-conversation Firecrawl presets, and inspectable resilience reports.
@@ -20,8 +35,6 @@
   `breaklit.log()`, with isolated run contexts, metadata controls, and capture limits.
 - Expose ordered logs in assertions and reports, and verify publication milestones
   in the live product-announcement agent.
-
-## 0.1.0 — 2026-11-28
 
 First release for the Firecrawl scrape testing workflow.
 

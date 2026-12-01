@@ -1,6 +1,6 @@
 {
   "name": "@breaklit/instrumentation",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Run-scoped application events without a dependency on the Breaklit test engine.",
   "type": "module",
   "sideEffects": false,
