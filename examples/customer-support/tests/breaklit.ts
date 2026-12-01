@@ -3,9 +3,9 @@ import { Reporter } from "@breaklit/core"
 import { z } from "zod"
 
 import { type Conversation, canonicalQuestion } from "../src/agent.ts"
-import { createApp } from "../src/app.ts"
 import { demoFirecrawlKey, presets, runSupportRequest } from "../src/demo.ts"
 import { openAIModel } from "../src/server.ts"
+import { createApp } from "../src/support.ts"
 
 const model = openAIModel()
 const agentVersion = z

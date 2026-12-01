@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "hono",
+  "functions": {
+    "src/server.ts": {
+      "includeFiles": ["src/ui/**", "fixtures/**"],
+      "maxDuration": 120
+    }
+  }
+}

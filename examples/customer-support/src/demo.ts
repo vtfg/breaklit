@@ -21,7 +21,13 @@ import {
   orders,
   policyUrl,
 } from "./agent.ts"
-import { conversationView, createApp, json, sessionFrom } from "./app.ts"
+import {
+  acceptsOrigin,
+  conversationView,
+  createApp,
+  json,
+  sessionFrom,
+} from "./support.ts"
 
 export const presets = ["normal", "rate-limit", "outage", "empty"] as const
 export type Preset = (typeof presets)[number]
@@ -200,8 +206,8 @@ export async function createDemoApp(model: LanguageModel) {
   demo.use("*", bodyLimit({ maxSize: 8_192 }))
   demo.use("*", async (c, next) => {
     const url = new URL(c.req.url)
-    if (!["localhost", "127.0.0.1"].includes(url.hostname))
-      return json({ error: "Use o endereço local da loja." }, 403)
+    if (!acceptsOrigin(url))
+      return json({ error: "Use o endereço configurado da loja." }, 403)
     if (
       c.req.method !== "GET" &&
       c.req.header("origin") &&

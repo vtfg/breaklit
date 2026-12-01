@@ -9,6 +9,15 @@ import { z } from "zod"
 
 import { type Conversation, greeting, orders, supportAgent } from "./agent.ts"
 
+export function acceptsOrigin(url: URL) {
+  return (
+    ["localhost", "127.0.0.1"].includes(url.hostname) ||
+    url.origin === process.env.APP_ORIGIN ||
+    (process.env.VERCEL === "1" &&
+      url.origin === `https://${process.env.VERCEL_URL}`)
+  )
+}
+
 export function sessionFrom(request: Request) {
   return request.headers
     .get("cookie")
@@ -52,8 +61,8 @@ export function createApp({
   const app = new Hono<{ Variables: { sessionId: string } }>()
   app.use("*", bodyLimit({ maxSize: 8_192 }))
   app.use("*", async (c, next) => {
-    if (!["localhost", "127.0.0.1"].includes(new URL(c.req.url).hostname))
-      return json({ error: "Use o endereço local da loja." }, 403)
+    if (!acceptsOrigin(new URL(c.req.url)))
+      return json({ error: "Use o endereço configurado da loja." }, 403)
     if (
       c.req.method !== "GET" &&
       c.req.header("origin") &&

@@ -141,20 +141,43 @@ significa uma tentativa HTTP por chamada da ferramenta. O modelo escolhe as
 chamadas seguintes; o relatório identifica o transporte como requisições HTTP.
 Esses limites não são um teto de gastos nem uma garantia geral de confiabilidade.
 
+## Vercel
+
+Importe o repositório com a raiz `examples/customer-support`, framework **Hono**,
+Node.js **26.x** e acesso aos arquivos fora da raiz para resolver os pacotes do
+workspace. Use `pnpm --dir ../.. build` como comando de build.
+
+Defina `OPENAI_API_KEY`, `BREAKLIT_DEMO=1` e `APP_ORIGIN` com a origem HTTPS do
+domínio público, sem barra final. `OPENAI_MODEL` é opcional. O endereço de preview
+em `VERCEL_URL` também é aceito automaticamente. Não é necessária uma chave real
+do Firecrawl no modo de demonstração.
+
+`src/server.ts` exporta a aplicação Hono e inicializa o atendimento uma vez por
+processo, na primeira requisição. A fábrica de rotas fica em `src/support.ts`,
+evitando que o Vercel a selecione como ponto de entrada. O servidor local só abre
+a porta quando `server.ts` é executado diretamente. `vercel.json` inclui os
+arquivos da interface e fixtures e define 120 segundos para a função.
+
+As conversas, os cenários e os relatórios continuam em memória por processo.
+Várias instâncias ou reinicializações podem perder o estado entre requisições;
+uma implantação durável precisa de armazenamento compartilhado. A exportação
+Hono não altera essa limitação. Proteja o acesso à demonstração hospedada, que
+usa sua chave da OpenAI para inferência real.
+
 ## Código
 
 - `src/agent.ts`: tipos dos pedidos, validação da política, modelo e ferramentas.
-- `src/app.ts`: rotas Hono e estado local das conversas.
+- `src/support.ts`: rotas Hono e estado local das conversas.
 - `src/demo.ts`: Breaklit, cenários para a próxima conversa, verificações e relatórios.
-- `src/server.ts`: configuração da OpenAI e inicialização Hono com opção `--demo`.
+- `src/server.ts`: configuração da OpenAI, exportação Hono e inicialização local.
 - `src/ui/`: loja responsiva e componente de atendimento.
 - `fixtures/`: política completa, cinco pedidos e respostas Firecrawl v2.
 - `tests/breaklit.ts`: cenários independentes usando a mesma rota `app.request()`
   dentro do Breaklit.
 
 O aplicativo comum não importa o executor de testes. A instrumentação leve não
-faz nada fora de uma execução. A demonstração exige `BREAKLIT_DEMO=1` fora de
-produção; o script já define essa opção. Os controles rejeitam alterações de
+faz nada fora de uma execução. A demonstração exige `BREAKLIT_DEMO=1` e aceita
+produção somente no Vercel; o script local já define essa opção. Os controles rejeitam alterações de
 outras origens e cenários arbitrários. As rotas estáticas nunca expõem `.env`.
 
 Mensagens e chamados ficam em memória, com limite de 100 conversas. Reiniciar
