@@ -212,6 +212,43 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.11)(jsdom@31.0.1)(msw@3.0.8(@types/node@26.6.11)(typescript@7.0.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
 
+  examples/customer-support:
+    dependencies:
+      '@ai-sdk/openai':
+        specifier: 4.0.125
+        version: 4.0.125(zod@4.6.7)
+      '@breaklit/instrumentation':
+        specifier: workspace:*
+        version: link:../../packages/instrumentation
+      '@hono/node-server':
+        specifier: 2.1.11
+        version: 2.1.11(hono@4.13.23)
+      ai:
+        specifier: 7.0.184
+        version: 7.0.184(zod@4.6.7)
+      firecrawl:
+        specifier: 4.57.0
+        version: 4.57.0(debug@4.4.3)
+      hono:
+        specifier: 4.13.23
+        version: 4.13.23
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@breaklit/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@breaklit/providers':
+        specifier: workspace:*
+        version: link:../../packages/providers
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+
   examples/product-announcement:
     dependencies:
       '@ai-sdk/openai':
@@ -244,7 +281,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@types/node@26.6.11)(msw@3.0.8(@types/node@26.6.11)(typescript@7.0.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+        version: 5.1.2(@types/node@26.6.11)(jsdom@31.0.1)(msw@3.0.8(@types/node@26.6.11)(typescript@7.0.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
 
   packages/core:
     dependencies:
@@ -303,7 +340,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@types/node@26.6.11)(msw@3.0.8(@types/node@26.6.11)(typescript@7.0.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+        version: 5.1.2(@types/node@26.6.11)(jsdom@31.0.1)(msw@3.0.8(@types/node@26.6.11)(typescript@7.0.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
 
   packages/providers:
     dependencies:
@@ -325,7 +362,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@types/node@26.6.11)(msw@3.0.8(@types/node@26.6.11)(typescript@7.0.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+        version: 5.1.2(@types/node@26.6.11)(jsdom@31.0.1)(msw@3.0.8(@types/node@26.6.11)(typescript@7.0.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
 
 packages:
 
@@ -584,6 +621,12 @@ packages:
     peerDependenciesMeta:
       '@noble/hashes':
         optional: true
+
+  '@hono/node-server@2.1.11':
+    resolution: {integrity: sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      hono: ^4 || ^5.0.0-0
 
   '@inquirer/ansi@2.1.1':
     resolution: {integrity: sha512-WwCc5T9554vU/M3W6mztOJvZK/5RgMwQsGlSZSZpKA/H2IfsTWIPdn1WiS8+HHjhe3H0IsmQCXUlDbvGM6vvuA==}
@@ -1348,6 +1391,10 @@ packages:
   headers-polyfill@5.0.1:
     resolution: {integrity: sha512-1TJ6Fih/b8h5TIcv+1+Hw0PDQWJTKDKzFZzcKOiW1wJza3XoAQlkCuXLbymPYB8+ZQyw8mHvdw560e8zVFIWyA==}
 
+  hono@4.13.23:
+    resolution: {integrity: sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg==}
+    engines: {node: '>=16.9.0'}
+
   html-encoding-sniffer@7.0.0:
     resolution: {integrity: sha512-UikN5yr7xsCDAq87Or5or0PAlD3HJJOKVzM05az588WnpDJ4Ux7a2A53Qi6gofGg2/EtvF/H4hCi/TXfCW4Y6w==}
     engines: {node: ^22.13.0 || >=24.0.0}
@@ -2048,6 +2095,10 @@ snapshots:
 
   '@exodus/bytes@1.16.0': {}
 
+  '@hono/node-server@2.1.11(hono@4.13.23)':
+    dependencies:
+      hono: 4.13.23
+
   '@inquirer/ansi@2.1.1': {}
 
   '@inquirer/confirm@6.4.1(@types/node@26.6.11)':
@@ -2622,6 +2673,8 @@ snapshots:
       '@types/set-cookie-parser': 2.4.10
       set-cookie-parser: 3.2.3
 
+  hono@4.13.23: {}
+
   html-encoding-sniffer@7.0.0:
     dependencies:
       '@exodus/bytes': 1.16.0
@@ -3089,27 +3142,6 @@ snapshots:
     optionalDependencies:
       '@types/node': 26.6.11
       jsdom: 31.0.1
-    transitivePeerDependencies:
-      - msw
-
-  vitest@5.1.2(@types/node@26.6.11)(msw@3.0.8(@types/node@26.6.11)(typescript@7.0.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)):
-    dependencies:
-      '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.2(msw@3.0.8(@types/node@26.6.11)(typescript@7.0.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
-      chai: 6.3.0
-      es-module-lexer: 2.3.2
-      expect-type: 1.4.0
-      magic-string: 1.4.5
-      obug: 3.0.0
-      picomatch: 4.0.7
-      std-env: 4.3.0
-      tinybench: 6.2.5
-      tinyexec: 1.4.0
-      tinyglobby: 0.2.17
-      vite: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
-      why-is-node-running: 3.2.1
-    optionalDependencies:
-      '@types/node': 26.6.11
     transitivePeerDependencies:
       - msw
 

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add The Sneaker Store support showcase in Brazilian Portuguese with Hono, a floating chat, live OpenAI
+  decisions, next-conversation Firecrawl presets, and inspectable resilience reports.
+
 - Add class-based custom HTTP providers with typed fixtures, protected origins,
   strict query matching, existing sequence/random scenarios, and transport preflights.
 - Retain blocked-request evidence in failed reports and the HTML timeline, reject

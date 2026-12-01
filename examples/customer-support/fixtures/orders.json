@@ -1,0 +1,127 @@
+[
+  {
+    "orderId": "TSS-1042",
+    "customerName": "Alex Carter",
+    "items": [
+      {
+        "sku": "TR-X2",
+        "name": "Trail Runner X2",
+        "quantity": 1,
+        "unitPrice": 119,
+        "kind": "shoes",
+        "size": "9"
+      }
+    ],
+    "subtotal": 119,
+    "currency": "USD",
+    "orderPlacedAt": "2026-11-16",
+    "fulfillmentStatus": "delivered",
+    "condition": "damaged",
+    "tagsAttached": true,
+    "originalPackaging": true,
+    "evidencePhotosProvided": true,
+    "isFinalSale": false,
+    "shippingState": "delivered",
+    "deliveredAt": "2026-11-19"
+  },
+  {
+    "orderId": "TSS-1043",
+    "customerName": "Jamie Rivera",
+    "items": [
+      {
+        "sku": "EC-01",
+        "name": "Everyday Canvas",
+        "quantity": 1,
+        "unitPrice": 74,
+        "kind": "shoes",
+        "size": "8"
+      }
+    ],
+    "subtotal": 74,
+    "currency": "USD",
+    "orderPlacedAt": "2026-10-01",
+    "fulfillmentStatus": "delivered",
+    "condition": "used",
+    "tagsAttached": false,
+    "originalPackaging": false,
+    "evidencePhotosProvided": false,
+    "isFinalSale": false,
+    "shippingState": "delivered",
+    "deliveredAt": "2026-10-05"
+  },
+  {
+    "orderId": "TSS-1044",
+    "customerName": "Taylor Kim",
+    "items": [
+      {
+        "sku": "TR-X2",
+        "name": "Trail Runner X2",
+        "quantity": 1,
+        "unitPrice": 119,
+        "kind": "shoes",
+        "size": "9"
+      }
+    ],
+    "subtotal": 119,
+    "currency": "USD",
+    "orderPlacedAt": "2026-11-20",
+    "fulfillmentStatus": "delivered",
+    "condition": "unused",
+    "tagsAttached": true,
+    "originalPackaging": true,
+    "evidencePhotosProvided": false,
+    "isFinalSale": false,
+    "shippingState": "delivered",
+    "deliveredAt": "2026-11-24"
+  },
+  {
+    "orderId": "TSS-1045",
+    "customerName": "Morgan Lee",
+    "items": [
+      {
+        "sku": "BP-01",
+        "name": "Mochila leve",
+        "quantity": 1,
+        "unitPrice": 68,
+        "kind": "accessory",
+        "size": null
+      }
+    ],
+    "subtotal": 68,
+    "currency": "USD",
+    "orderPlacedAt": "2026-11-22",
+    "fulfillmentStatus": "shipped",
+    "condition": "unused",
+    "tagsAttached": true,
+    "originalPackaging": true,
+    "evidencePhotosProvided": false,
+    "isFinalSale": false,
+    "shippingState": "in-transit",
+    "shippedAt": "2026-11-24"
+  },
+  {
+    "orderId": "TSS-1046",
+    "customerName": "Casey Morgan",
+    "items": [
+      {
+        "sku": "GC-50",
+        "name": "Vale-presente digital",
+        "quantity": 1,
+        "unitPrice": 50,
+        "kind": "gift-card",
+        "size": null
+      }
+    ],
+    "subtotal": 50,
+    "currency": "USD",
+    "orderPlacedAt": "2026-11-28",
+    "fulfillmentStatus": "delivered",
+    "condition": "unused",
+    "tagsAttached": true,
+    "originalPackaging": true,
+    "evidencePhotosProvided": false,
+    "isFinalSale": false,
+    "shippingState": "delivered",
+    "deliveredAt": "2026-11-28"
+  }
+]

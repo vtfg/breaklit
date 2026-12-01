@@ -23,9 +23,10 @@ providers, framework, dependencies, scripts, and TypeScript configuration. Futur
 examples can use different workflows, Vercel AI SDK, Mastra, or standalone
 endpoints.
 
-| Example                                                         | Workflow                                                                                     | Framework and providers                                                              |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| [Product announcement](examples/product-announcement/README.md) | Read a product page, generate launch copy, and test publication behavior under API failures. | Vercel AI SDK, live OpenAI inference, simulated Firecrawl, custom HTTP CMS provider. |
+| Example                                                         | Workflow                                                                                          | Framework and providers                                                              |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| [Customer support](examples/customer-support/README.md)         | Help fictional sneaker customers, break policy lookup for the next chat, and inspect the outcome. | Hono, live OpenAI through Vercel AI SDK, simulated Firecrawl, floating chat UI.      |
+| [Product announcement](examples/product-announcement/README.md) | Read a product page, generate launch copy, and test publication behavior under API failures.      | Vercel AI SDK, live OpenAI inference, simulated Firecrawl, custom HTTP CMS provider. |
 
 To set up the checkout with its pinned environment:
 
