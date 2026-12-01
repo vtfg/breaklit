@@ -355,8 +355,9 @@ Await all spawned work. In-process deadlines cannot forcibly terminate JavaScrip
 that never yields, detached tasks, or work that ignores cancellation.
 
 Verified transport coverage is Node's native `fetch` and `node:https`, including
-the installed Firecrawl SDK's HTTP client. Browser execution, raw sockets,
-subprocesses, streaming faults, and previously captured transports are outside
+cached references to these request methods and the installed Firecrawl SDK's
+HTTP client. Browser execution, raw sockets, subprocesses, streaming faults,
+pre-existing connections, and transports bypassing Node's socket layer are outside
 the supported boundary. Requests to unrelated origins remain live. SDK API-origin
 overrides must match the configured protected origin; the Firecrawl adapter uses
 the SDK's default `https://api.firecrawl.dev` origin.

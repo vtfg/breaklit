@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Intercept HTTP requests made through cached fetch and HTTPS methods, retaining
+  protected-origin guards when MSW initiator metadata is unavailable.
+
 - Add The Sneaker Store support showcase in Brazilian Portuguese with Hono, a floating chat, live OpenAI
   decisions, next-conversation Firecrawl presets, and inspectable resilience reports.
 

@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import dns from "node:dns"
 import { createServer } from "node:http"
 import https from "node:https"
+import { Socket } from "node:net"
 import { describe, expect, it, vi } from "vitest"
 
 import { HttpInterceptionError, withHttpInterception } from "../src/interceptor"
@@ -28,6 +29,44 @@ function forbidNetwork() {
 }
 
 describe("HTTP interception", () => {
+  it.each(["fetch", "https"])(
+    "intercepts a cached %s method without opening a provider connection",
+    async (transport) => {
+      const network = forbidNetwork()
+      const cachedFetch = globalThis.fetch
+      const cachedRequest = https.request
+      const onResponse = vi.fn()
+
+      await withHttpInterception(
+        {
+          protectedOrigins: [apiOrigin],
+          mocks: [{ ...mockEndpoint(), onResponse }],
+        },
+        async () => {
+          const status =
+            transport === "fetch"
+              ? (await cachedFetch(endpoint, { method: "POST" })).status
+              : await new Promise<number | undefined>((resolve, reject) => {
+                  const request = cachedRequest(
+                    endpoint,
+                    { method: "POST", agent: false },
+                    (response) => {
+                      response.resume()
+                      response.on("end", () => resolve(response.statusCode))
+                    },
+                  )
+                  request.on("error", reject)
+                  request.end()
+                })
+          expect(status).toBe(200)
+        },
+      )
+
+      expect(onResponse).toHaveBeenCalledExactlyOnceWith(expect.any(Request))
+      expect(network).not.toHaveBeenCalled()
+    },
+  )
+
   it("injects a fetch network failure without treating the configured mock as broken", async () => {
     const network = forbidNetwork()
     const onResponse = vi.fn()
@@ -216,7 +255,7 @@ describe("HTTP interception", () => {
 
   it("retains the guard until pending mock work settles after an aborted fetch", async () => {
     const network = forbidNetwork()
-    const originalFetch = globalThis.fetch
+    const originalConnect = Socket.prototype.connect
     const controller = new AbortController()
     const started = Promise.withResolvers<void>()
     const response = Promise.withResolvers<Response>()
@@ -262,14 +301,14 @@ describe("HTTP interception", () => {
           async () => undefined,
         ),
       ).rejects.toThrow("still running")
-      expect(globalThis.fetch).not.toBe(originalFetch)
+      expect(Socket.prototype.connect).not.toBe(originalConnect)
       expect(network).not.toHaveBeenCalled()
     } finally {
       response.resolve(Response.json({ message: "Too late" }))
       await aborted
     }
 
-    expect(globalThis.fetch).toBe(originalFetch)
+    expect(Socket.prototype.connect).toBe(originalConnect)
   })
 
   it.each([

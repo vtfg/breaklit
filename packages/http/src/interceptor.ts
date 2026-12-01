@@ -1,7 +1,8 @@
 import { setImmediate as nextTurn } from "node:timers/promises"
+import { HttpRequestInterceptor } from "@mswjs/interceptors/http"
 import { passthrough } from "msw"
+import { defineNetwork, InterceptorSource } from "msw/experimental"
 import { http } from "msw/http"
-import { setupServer } from "msw/node"
 
 export interface HttpMock {
   method: string
@@ -159,82 +160,90 @@ export async function withHttpInterception<T>(
   let failure: HttpInterceptionError | undefined
   let closing = false
   const responses = new Set<Promise<Response>>()
-  const server = setupServer(
-    http.all("*", async ({ request }) => {
-      const url = new URL(request.url)
-      if (!protectedOrigins.has(url.origin)) {
-        return passthrough()
-      }
+  const network = defineNetwork({
+    // Cached request methods may lack MSW's initiator metadata.
+    sources: [
+      new InterceptorSource({ interceptors: [new HttpRequestInterceptor()] }),
+    ],
+    context: { quiet: true },
+    onUnhandledFrame: "error",
+    handlers: [
+      http.all("*", async ({ request }) => {
+        const url = new URL(request.url)
+        if (!protectedOrigins.has(url.origin)) {
+          return passthrough()
+        }
 
-      if (closing || options.signal?.aborted) {
-        options.onBlocked?.(request, "SESSION_ABORTED")
-        // Yield so cancelled retry loops cannot starve execution deadlines.
-        await nextTurn()
-        return Response.error()
-      }
-
-      const mock = mocks.find(
-        (candidate) =>
-          candidate.method === request.method &&
-          candidate.origin === url.origin &&
-          candidate.pathname === url.pathname &&
-          (candidate.query === undefined ||
-            (url.searchParams.size === Object.keys(candidate.query).length &&
-              Object.entries(candidate.query).every(
-                ([key, value]) =>
-                  url.searchParams.getAll(key).length === 1 &&
-                  url.searchParams.get(key) === value,
-              ))),
-      )
-      if (!mock) {
-        failure ??= new HttpInterceptionError("UNMATCHED_REQUEST")
-        options.onBlocked?.(request, "UNMATCHED_REQUEST")
-        return Response.error()
-      }
-
-      let pending: Promise<Response> | undefined
-
-      try {
-        pending = Promise.resolve(mock.respond(request))
-        responses.add(pending)
-        const response = await pending
-
-        if (closing || options.signal?.aborted || request.signal.aborted) {
+        if (closing || options.signal?.aborted) {
           options.onBlocked?.(request, "SESSION_ABORTED")
+          // Yield so cancelled retry loops cannot starve execution deadlines.
+          await nextTurn()
           return Response.error()
         }
 
-        if (!(response instanceof Response)) {
-          throw new TypeError("Invalid mock response.")
-        }
-
-        if (
-          response.status >= 300 &&
-          response.status < 400 &&
-          response.headers.has("Location")
-        ) {
-          failure ??= new HttpInterceptionError("REDIRECT_BLOCKED")
-          options.onBlocked?.(request, "REDIRECT_BLOCKED")
+        const mock = mocks.find(
+          (candidate) =>
+            candidate.method === request.method &&
+            candidate.origin === url.origin &&
+            candidate.pathname === url.pathname &&
+            (candidate.query === undefined ||
+              (url.searchParams.size === Object.keys(candidate.query).length &&
+                Object.entries(candidate.query).every(
+                  ([key, value]) =>
+                    url.searchParams.getAll(key).length === 1 &&
+                    url.searchParams.get(key) === value,
+                ))),
+        )
+        if (!mock) {
+          failure ??= new HttpInterceptionError("UNMATCHED_REQUEST")
+          options.onBlocked?.(request, "UNMATCHED_REQUEST")
           return Response.error()
         }
 
-        mock.onResponse?.(request)
-        return response
-      } catch (error) {
-        failure ??= new HttpInterceptionError("MOCK_RESPONSE_FAILED", {
-          cause: error,
-        })
-        options.onBlocked?.(request, "MOCK_RESPONSE_FAILED")
-        return Response.error()
-      } finally {
-        if (pending) responses.delete(pending)
-      }
-    }),
-  )
+        let pending: Promise<Response> | undefined
+
+        try {
+          pending = Promise.resolve(mock.respond(request))
+          responses.add(pending)
+          const response = await pending
+
+          if (closing || options.signal?.aborted || request.signal.aborted) {
+            options.onBlocked?.(request, "SESSION_ABORTED")
+            return Response.error()
+          }
+
+          if (!(response instanceof Response)) {
+            throw new TypeError("Invalid mock response.")
+          }
+
+          if (
+            response.status >= 300 &&
+            response.status < 400 &&
+            response.headers.has("Location")
+          ) {
+            failure ??= new HttpInterceptionError("REDIRECT_BLOCKED")
+            options.onBlocked?.(request, "REDIRECT_BLOCKED")
+            return Response.error()
+          }
+
+          mock.onResponse?.(request)
+          return response
+        } catch (error) {
+          failure ??= new HttpInterceptionError("MOCK_RESPONSE_FAILED", {
+            cause: error,
+          })
+          options.onBlocked?.(request, "MOCK_RESPONSE_FAILED")
+          return Response.error()
+        } finally {
+          if (pending) responses.delete(pending)
+        }
+      }),
+    ],
+  })
 
   sessionState[sessionKey] = options.signal ?? true
   try {
-    server.listen({ onUnhandledFrame: "error" })
+    await network.enable()
     const result = await execute()
     if (failure) throw failure
 
@@ -252,7 +261,7 @@ export async function withHttpInterception<T>(
     await Promise.allSettled(responses)
 
     try {
-      server.close()
+      await network.disable()
     } finally {
       delete sessionState[sessionKey]
     }
