@@ -1,0 +1,63 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "Breaklit",
+  "colors": {
+    "primary": "#D97706",
+    "light": "#F59E0B",
+    "dark": "#B45309"
+  },
+  "navigation": {
+    "groups": [
+      {
+        "group": "Get started",
+        "pages": ["index", "quickstart"]
+      },
+      {
+        "group": "Testing agents",
+        "pages": [
+          "guides/scenarios",
+          "guides/assertions",
+          "guides/logging",
+          "guides/reports",
+          "guides/limits-and-isolation"
+        ]
+      },
+      {
+        "group": "Providers",
+        "pages": [
+          "providers/firecrawl",
+          "providers/custom-providers",
+          "providers/custom-scenarios"
+        ]
+      },
+      {
+        "group": "Examples",
+        "pages": ["examples/customer-support"]
+      },
+      {
+        "group": "Contributing",
+        "pages": ["development"]
+      }
+    ]
+  },
+  "navbar": {
+    "links": [
+      {
+        "label": "GitHub",
+        "href": "https://github.com/vtfg/breaklit"
+      }
+    ]
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/vtfg/breaklit"
+    }
+  },
+  "redirects": [
+    {
+      "source": "/custom-providers",
+      "destination": "/providers/custom-providers"
+    }
+  ]
+}

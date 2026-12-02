@@ -1,0 +1,37 @@
+---
+title: "Firecrawl"
+description: "Configure realistic failures for the Firecrawl scrape operation."
+---
+
+Use `firecrawl({ scrape: scenario })` to choose the response your agent receives
+when it calls Firecrawl's scrape operation.
+
+The adapter matches `POST https://api.firecrawl.dev/v2/scrape`. Query strings do not
+change endpoint matching. Requests to other endpoints on that protected origin
+are rejected.
+
+| Scenario              | Direct API                                | Injected behavior                                          |
+| --------------------- | ----------------------------------------- | ---------------------------------------------------------- |
+| `rate-limit`          | `firecrawl.scrape.rateLimit()`            | HTTP 429 with a Firecrawl error envelope and `Retry-After` |
+| `server-error`        | `firecrawl.scrape.serverError()`          | HTTP 500 with a Firecrawl error envelope                   |
+| `bad-gateway`         | Select through `sequence()` or `random()` | HTTP 502 with a Firecrawl error envelope                   |
+| `network-error`       | `firecrawl.scrape.networkError()`         | Network failure without an HTTP response                   |
+| `malformed-response`  | `firecrawl.scrape.malformedResponse()`    | HTTP 200 with invalid JSON                                 |
+| `incomplete-response` | `firecrawl.scrape.incompleteResponse()`   | HTTP 200 with `success: true` but no document data         |
+| `success`             | `firecrawl.scrape.success()`              | HTTP 200 with a local markdown fixture                     |
+
+HTTP error envelopes follow [Firecrawl's error documentation](https://docs.firecrawl.dev/api-reference/errors).
+Network, malformed, and incomplete responses simulate transport and response
+failures. Their behavior is verified against the SDK. Firecrawl does not document
+them as API error codes.
+
+`rateLimit({ retryAfterSeconds: 3 })` changes the retry header. The default is one
+second. Firecrawl SDK version 4.57.0 surfaces 429 and 500 as
+`SdkError` and automatically retries 502. Its `maxRetries` setting includes the
+initial attempt: `1` makes one attempt, while `0` makes no request.
+
+Network and malformed responses also reach this SDK as `SdkError`. An incomplete
+success response resolves to an empty object, so output assertions matter even
+when the SDK does not throw. Breaklit preserves the SDK's behavior.
+
+Use [sequences and seeded random scenarios](/guides/scenarios) to combine outcomes and provide success fixtures.

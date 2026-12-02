@@ -1,0 +1,15 @@
+{
+  "name": "@breaklit/docs",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26.13.1"
+  },
+  "scripts": {
+    "start": "mint dev --no-open --telemetry false",
+    "check": "mint validate --telemetry false && mint broken-links --check-anchors --check-redirects --telemetry false"
+  },
+  "devDependencies": {
+    "mint": "4.3.120"
+  }
+}

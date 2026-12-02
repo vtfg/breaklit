@@ -1,7 +1,7 @@
 # @breaklit/instrumentation
 
-Run-scoped application events for Breaklit, with no framework, HTTP interception,
-or other runtime package dependencies. Requires Node.js 26.13.1 or newer.
+Record application events during Breaklit runs. The package has no runtime
+package dependencies and requires Node.js 26.13.1 or newer.
 
 ```sh
 pnpm add @breaklit/instrumentation
@@ -23,14 +23,13 @@ exposes `breaklit.log()` as a convenience.
 
 Events contain `kind: "log"`, `runId`, `seq`, `name`, `timestamp` (Unix
 milliseconds), and `startedAtMs` (elapsed time since run setup). `seq` orders
-application logs within one run; it is separate from HTTP request numbers and
-does not prove causality among concurrent tasks. Run IDs and timestamps are not
-deterministic replay identifiers.
+application logs within one run. HTTP requests have separate numbers. Event order
+does not establish cause and effect between concurrent tasks. Run IDs and
+timestamps change between runs.
 
 ## Metadata policy
 
-Only event names are captured by default. The runner can opt into selected
-metadata fields:
+Metadata is excluded by default. Configure the runner to capture selected fields:
 
 ```ts
 logging: {
@@ -41,17 +40,18 @@ logging: {
 }
 ```
 
-Only explicitly selected own data properties containing strings, finite numbers,
-booleans, or null are retained. Nested values, arrays, functions, non-finite
-numbers, and getters are omitted. Serialization never calls metadata `toJSON`.
-Metadata is copied when logged, so later application changes cannot alter it.
+Breaklit retains selected fields defined directly on the metadata object when
+their values are strings, finite numbers, booleans, or null. It omits nested
+values, arrays, functions, non-finite numbers, and getters. Serialization never
+calls metadata `toJSON`. Metadata is copied when logged, so later application
+changes cannot alter it.
 
 Sensitive field names containing API-key, token, secret, password, credential,
 authorization, cookie, header, body, prompt, message, argument, input, or output
 terms are redacted to `[REDACTED]`, even when selected. Matching ignores case
 and punctuation. `redactKeys` adds case-insensitive exact field names.
-Redaction is based on field names; it cannot recognize secrets hidden in otherwise
-allowed strings. Never pass secrets, prompts, raw tool arguments, or bodies.
+Redaction uses field names and cannot detect secrets inside an allowed string.
+Keep secrets, prompts, raw tool arguments, and bodies out of log metadata.
 
 There can be at most 32 names in either field list. Field names start with a
 letter, contain letters, digits, dots, underscores, or hyphens, and are at most
@@ -63,15 +63,17 @@ code. Invalid runner logging configuration fails before workflow execution.
 `maxDataBytes` defaults to 2,048 and accepts integers from 1 to 65,536. The size
 limit applies to the complete serialized UTF-8 metadata object. Oversized or
 unreadable metadata is omitted with `dataOmitted: true`, preserving the event.
-Excess or invalid events increment the report's `droppedLogs`; any dropped events
-fail the run so absence assertions cannot certify an incomplete capture.
+Excess or invalid events increment the report's `droppedLogs`. Any dropped event
+fails the run because an incomplete log cannot reliably confirm that an action
+was absent.
 
 ## Lifecycle and scope
 
 Capture stops when the workflow settles or its deadline expires. Assertions
-receive detached log snapshots; assertion-generated and later detached events
-are not captured. Concurrent and nested workflows have separate run contexts.
-The shared context also supports applications mixing ESM and CommonJS imports.
+receive separate copies of the captured logs. Events emitted by assertions or
+later detached work are not captured. Concurrent and nested workflows have
+separate run contexts. The shared context also supports applications mixing ESM
+and CommonJS imports.
 
 Workers, subprocesses, remote tools, and previously created asynchronous
 resources may need explicit context propagation and remain outside this API's

@@ -1,0 +1,76 @@
+---
+title: "Reports and coverage"
+description: "Inspect terminal, JSON, and offline HTML reports from the same recorded run."
+---
+
+Use `new Reporter(report).text()` for terminal output and `.json()` for formatted
+JSON. These methods return strings without printing them or changing the process
+exit status. Assign `reporter.exitCode` to `process.exitCode` for CI: passed is
+`0`, failed is `1`, and
+unverified is `2`.
+
+Reports include the run name and duration, scenario settings and seeds, operation
+counters, a request timeline, assertion results, and fault coverage. They also
+include `runId`, application `logs`, and `droppedLogs`. Terminal output labels
+application logs separately from HTTP requests.
+
+## Local HTML viewer
+
+`Reporter.html()` creates a standalone offline viewer from the same sanitized
+data as `Reporter.json()`:
+
+```ts
+import { writeFile } from "node:fs/promises"
+import { Reporter } from "@breaklit/core"
+
+await writeFile("report.html", new Reporter(report).html())
+```
+
+Open the file in a browser. **Open report JSON** loads another existing run
+report locally, without uploading it. The viewer includes status and duration,
+assertion outcomes and recorded errors, a filterable timeline of HTTP requests
+and application logs, coverage, budgets, and scenario replay settings. Coverage request
+links reveal the matching timeline entry. The viewer shows the recorded evidence
+alongside assertion results. It does not assign a cause to a failed assertion.
+
+Reports include schema version `1`, the configured deadline, adapter versions
+when provided, and fingerprints of success fixtures. Firecrawl fixture IDs are
+SHA-256 fingerprints of the serialized local response. They do not include file
+paths or fixture contents. Sequence and random scenarios preserve their
+configured IDs. Keep the original fixtures to replay a workflow.
+
+Older reports still open and show missing values as not recorded. Missing
+application logs do not prove that no action happened.
+
+The viewer has no external assets, telemetry, server, or runtime dependencies.
+It blocks network connections and renders report strings as text. It uses the
+same log redaction and error summaries as JSON. Your workflow's returned values
+remain included and can contain sensitive data. HTML generation and JSON imports
+are limited to 10 MiB of JSON. A report's size, timestamps, and displayed event order
+do not establish model reliability or cause and effect.
+
+## Coverage and request events
+
+Coverage distinguishes `exercised`, `not-reached`, `not-scheduled`, and
+`budget-exceeded`. Configuring a fault does not count as injecting it.
+
+Request `number` starts at one **per provider and operation**, counting matching
+HTTP attempts, including SDK retries and calls scraping different target URLs.
+Timeline entries follow observed arrival order, so their numbers may not form one
+global sequence. `fault` identifies a selected catalog fault. `injected: true`
+confirms that the interceptor accepted its response before cancellation. It also
+applies to successful fixtures. Network faults record `transport: "network-error"`
+and omit an HTTP status. Malformed and incomplete responses can have status 200.
+
+`startedAtMs` is relative to the run start. A request's `durationMs` measures how
+long it took to create the simulated response. The report's `durationMs` includes
+run setup, workflow execution, and assertion evaluation.
+
+## Recorded data
+
+Recorded HTTP events exclude URLs, queries, headers, cookies, and bodies. The
+workflow's own returned values and original errors may contain application data.
+JSON formatting summarizes thrown errors by name and message, omitting SDK
+request objects and stacks. Returned values are serialized as supplied. Error
+messages can still contain application data. Circular or non-JSON return values have
+ordinary `JSON.stringify` limitations.

@@ -26,7 +26,7 @@ const responses = {
   "network-error": { networkError: true },
 } satisfies Record<string, HttpFixture>
 
-class CmsProvider extends Provider {
+class CMSProvider extends Provider {
   readonly id = "internal-cms"
   readonly protectedOrigins = [origin, archiveOrigin]
   readonly operations
@@ -62,7 +62,7 @@ beforeEach(() => {
 
 describe("Provider subclasses", () => {
   it("uses real HTTP requests, existing sequences, per-operation counters, and assertions", async () => {
-    const cms = new CmsProvider(
+    const cms = new CMSProvider(
       (r) => new SequenceScenario([r["rate-limit"], r.success]),
     )
     for (let run = 0; run < 2; run += 1) {
@@ -110,7 +110,7 @@ describe("Provider subclasses", () => {
   })
 
   it("replays seeded random selections and supports network failures", async () => {
-    const cms = new CmsProvider(
+    const cms = new CMSProvider(
       (r) =>
         new RandomScenario({
           seed: 42,
@@ -153,7 +153,7 @@ describe("Provider subclasses", () => {
       let error: unknown
       try {
         await breaklit.run({
-          providers: [new CmsProvider()],
+          providers: [new CMSProvider()],
           execute: async () => {
             await fetch(`${origin}${path}`, {
               method,
@@ -199,7 +199,7 @@ describe("Provider subclasses", () => {
   ])("rejects unexpected query variants: %s", async (query) => {
     await expect(
       breaklit.run({
-        providers: [new CmsProvider()],
+        providers: [new CMSProvider()],
         execute: () => fetch(`${archiveOrigin}/v1/posts${query}`),
       }),
     ).rejects.toMatchObject({ code: "UNMATCHED_REQUEST" })
@@ -209,7 +209,7 @@ describe("Provider subclasses", () => {
   it("protects the whole second origin through node:https", async () => {
     await expect(
       breaklit.run({
-        providers: [new CmsProvider()],
+        providers: [new CMSProvider()],
         execute: () =>
           new Promise((resolve, reject) =>
             https
@@ -227,7 +227,7 @@ describe("Provider subclasses", () => {
   })
 
   it("preserves exhausted-sequence errors and their failed report", async () => {
-    const cms = new CmsProvider((r) => new SequenceScenario([r.success]))
+    const cms = new CMSProvider((r) => new SequenceScenario([r.success]))
     await expect(
       breaklit.run({
         providers: [cms],
@@ -287,7 +287,7 @@ describe("Provider subclasses", () => {
   })
 
   it("preflights the actual caller transport and rejects an unobserved probe", async () => {
-    const cms = new CmsProvider()
+    const cms = new CMSProvider()
     await expect(
       cms.preflight(() => fetch(`${origin}/v1/posts`, { method: "POST" })),
     ).resolves.toEqual({
@@ -333,7 +333,7 @@ describe("Provider subclasses", () => {
   it("keeps the origin guard active during failing assertions and cleans up afterwards", async () => {
     await expect(
       breaklit.run({
-        providers: [new CmsProvider()],
+        providers: [new CMSProvider()],
         execute: () => fetch(`${origin}/v1/posts`, { method: "POST" }),
         assertions: {
           "attempts an undeclared operation": async () => {
@@ -347,7 +347,7 @@ describe("Provider subclasses", () => {
       report: { assertions: [{ status: "failed" }] },
     })
     await expect(
-      new CmsProvider().preflight(() =>
+      new CMSProvider().preflight(() =>
         fetch(`${origin}/v1/posts`, { method: "POST" }),
       ),
     ).resolves.toMatchObject({ observedRequests: 1 })
@@ -386,7 +386,7 @@ describe("Provider subclasses", () => {
     const release = Promise.withResolvers<void>()
     const settled = Promise.withResolvers<void>()
     const run = breaklit.run({
-      providers: [new CmsProvider()],
+      providers: [new CMSProvider()],
       timeoutMs: 30,
       execute: async () => {
         await release.promise
@@ -432,7 +432,7 @@ describe("Provider configuration validation", () => {
         success: { id: "typo", response: r.success.response },
       }),
   ])("rejects unknown selected response IDs before execution", (select) => {
-    expect(() => new CmsProvider(select)).toThrow("Unknown response typo")
+    expect(() => new CMSProvider(select)).toThrow("Unknown response typo")
   })
 
   it("checks response names in TypeScript", () => {
@@ -462,8 +462,8 @@ describe("Provider configuration validation", () => {
     await expect(
       breaklit.run({
         providers: [
-          new CmsProvider(),
-          { ...new CmsProvider(), origin, id: "other" },
+          new CMSProvider(),
+          { ...new CMSProvider(), origin, id: "other" },
         ],
         execute,
       }),
@@ -494,23 +494,23 @@ describe("Provider configuration validation", () => {
     { protectedOrigins: ["https://api.cms.example/private"] },
     { protectedOrigins: ["file:///tmp/cms"] },
     { protectedOrigins: ["https://user:password@api.cms.example"] },
-    { operations: [{ ...new CmsProvider().operations[0], name: "" }] },
+    { operations: [{ ...new CMSProvider().operations[0], name: "" }] },
     {
       operations: [
-        new CmsProvider().operations[0],
-        new CmsProvider().operations[0],
+        new CMSProvider().operations[0],
+        new CMSProvider().operations[0],
       ],
     },
     {
       operations: [
-        { ...new CmsProvider().operations[0], name: "one" },
-        { ...new CmsProvider().operations[0], name: "two" },
+        { ...new CMSProvider().operations[0], name: "one" },
+        { ...new CMSProvider().operations[0], name: "two" },
       ],
     },
     {
       operations: [
         {
-          ...new CmsProvider().operations[0],
+          ...new CMSProvider().operations[0],
           origin: "https://unregistered.example",
         },
       ],
@@ -522,7 +522,7 @@ describe("Provider configuration validation", () => {
       await expect(
         breaklit.run({
           // @ts-expect-error Deliberately pass malformed definitions from JavaScript.
-          providers: [{ ...new CmsProvider(), origin, ...overrides }],
+          providers: [{ ...new CMSProvider(), origin, ...overrides }],
           execute,
         }),
       ).rejects.toThrow()

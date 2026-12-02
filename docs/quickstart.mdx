@@ -1,0 +1,349 @@
+---
+title: "Quickstart"
+description: "Build an agent, expose a failure in its recovery behavior, and use Breaklit to test the fix."
+---
+
+Your support agent can answer questions when the store's return policy is
+available. What happens when the service it uses to read that policy goes down?
+
+In this tutorial, you will give a live OpenAI agent a Firecrawl tool, inject an
+HTTP 500, and discover a missing recovery step. Then you will fix the agent and
+run the same test again.
+
+## 1. Start with a support agent
+
+Use Node.js 26.13.1 or newer in an ES module project, with `"type": "module"` in
+`package.json`. Install the agent's dependencies:
+
+```sh
+npm install ai@7.0.184 @ai-sdk/openai@4.0.125 firecrawl@4.57.0 zod@4.6.7
+```
+
+Set `OPENAI_API_KEY` in your local environment. The model calls in this tutorial
+are real and incur inference charges. The store is fictional. We will supply
+Firecrawl responses through Breaklit, so you do not need a real Firecrawl key.
+
+Here is the initial `agent.ts`. The model calls `getReturnPolicy` to read the
+store's policy through the real Firecrawl SDK. Vercel AI SDK passes the tool's
+result back to the model so it can answer the customer.
+
+```ts agent.ts
+import { openai } from "@ai-sdk/openai"
+import { generateText, isStepCount, tool } from "ai"
+import { Firecrawl } from "firecrawl"
+import { z } from "zod"
+
+const client = new Firecrawl({
+  apiKey: "fc-breaklit-placeholder",
+  maxRetries: 1,
+  timeoutMs: 5_000,
+})
+
+const getReturnPolicy = tool({
+  description: "Read the store's current return policy through Firecrawl.",
+  inputSchema: z.object({}),
+  execute: async () => {
+    const page = await client.scrape("https://store.example/returns", {
+      formats: ["markdown"],
+    })
+
+    return { markdown: page.markdown ?? "" }
+  },
+})
+
+export async function supportAgent(signal: AbortSignal) {
+  const result = await generateText({
+    model: openai("gpt-6.2-sol"),
+    system:
+      "Call getReturnPolicy once before answering policy questions. " +
+      "Do not invent return conditions.",
+    prompt: "What is the return policy for sneakers?",
+    abortSignal: signal,
+    stopWhen: isStepCount(5),
+    maxOutputTokens: 800,
+    tools: { getReturnPolicy },
+  })
+
+  return result.text
+}
+```
+
+When Firecrawl returns policy content, the model can use it in its answer. The
+tool calls the SDK directly. This first version has no application recovery path
+for a failed lookup.
+
+## 2. Decide what should happen when Firecrawl fails
+
+Suppose Firecrawl returns HTTP 500. The SDK rejects the scrape call. Vercel AI
+SDK can send that tool error back to the model, so the agent may still produce
+a reply explaining that it cannot confirm the policy. A returned reply does not
+mean the support workflow recovered.
+
+For this application, the requirement is: **when the policy cannot be loaded,
+place the question in a support queue and reply to the customer.** The initial
+agent has no handoff tool, so it cannot meet that requirement.
+
+An SDK error alone does not tell us whether the agent recovered correctly.
+We need to trigger the failure and check the action our application requires.
+
+## 3. Turn that requirement into a Breaklit test
+
+Install the runner and provider adapter as development dependencies:
+
+```sh
+npm install --save-dev @breaklit/core @breaklit/providers
+```
+
+In `agent.breaklit.ts`, call the existing agent inside `breaklit.run()`:
+
+```ts agent.breaklit.ts
+import { breaklit, Reporter } from "@breaklit/core"
+import { firecrawl } from "@breaklit/providers"
+
+import { supportAgent } from "./agent.ts"
+
+const report = await breaklit.run({
+  name: "Support handoff during a policy outage",
+  execute: ({ signal }) => supportAgent(signal),
+  providers: [firecrawl({ scrape: firecrawl.scrape.serverError() })],
+  timeoutMs: 60_000,
+  maxCalls: 3,
+  requiredFaults: [
+    { provider: "firecrawl", operation: "scrape", fault: "server-error" },
+  ],
+  assertions: {
+    "records a support handoff": ({ logs }) =>
+      logs.some((event) => event.name === "support.handoff"),
+    "returns a customer reply": ({ execution }) =>
+      execution.status === "returned" && execution.value.trim().length > 0,
+  },
+})
+
+const reporter = new Reporter(report)
+console.log(reporter.text())
+process.exitCode = reporter.exitCode
+```
+
+`firecrawl.scrape.serverError()` replaces matching scrape responses with HTTP
+500. The agent and Firecrawl SDK still run normally, and OpenAI inference stays
+live. You do not need to change the tool into a mock or wait for a real outage.
+
+`requiredFaults` checks that the configured fault was actually injected. If the
+agent skips the lookup, the test fails instead of appearing to verify recovery.
+
+The assertions define the application outcome. One requires a recorded support
+handoff. The other requires the agent to return a nonempty customer reply.
+Neither relies on the model using a particular phrase.
+
+Run the test with your OpenAI key available in the environment:
+
+```sh
+node agent.breaklit.ts
+```
+
+The initial agent fails the handoff assertion. A typical report includes:
+
+```text
+Result: FAILED
+Workflow: returned
+
+Assertions:
+  records a support handoff: failed
+  returns a customer reply: passed
+```
+
+The process exits with code `1`. Returning a plausible reply did not meet the
+support requirement. The missing handoff is the behavior we need to fix.
+
+## 4. Give the agent a recovery path
+
+Add the lightweight instrumentation package to the application:
+
+```sh
+npm install @breaklit/instrumentation
+```
+
+Keep the Firecrawl client and add error handling, a handoff tool, and recovery
+instructions. The Changes tab shows the patch. The Complete agent tab contains
+the full version you can copy into `agent.ts`.
+
+<CodeGroup>
+
+```diff title="Changes" nocopy
+--- agent.ts
++++ agent.ts
+@@ -1,6 +1,7 @@
+ import { openai } from "@ai-sdk/openai"
++import { breaklit } from "@breaklit/instrumentation"
+ import { generateText, isStepCount, tool } from "ai"
+-import { Firecrawl } from "firecrawl"
++import { Firecrawl, SdkError } from "firecrawl"
+ import { z } from "zod"
+ 
+ const client = new Firecrawl({
+@@ -13,11 +14,17 @@
+   description: "Read the store's current return policy through Firecrawl.",
+   inputSchema: z.object({}),
+   execute: async () => {
+-    const page = await client.scrape("https://store.example/returns", {
+-      formats: ["markdown"],
+-    })
++    try {
++      const page = await client.scrape("https://store.example/returns", {
++        formats: ["markdown"],
++      })
+ 
+-    return { markdown: page.markdown ?? "" }
++      return { markdown: page.markdown ?? "" }
++    } catch (error) {
++      if (!(error instanceof SdkError)) throw error
++
++      return { error: "The return policy is unavailable." }
++    }
+   },
+ })
+ 
+@@ -26,12 +33,24 @@
+     model: openai("gpt-6.2-sol"),
+     system:
+       "Call getReturnPolicy once before answering policy questions. " +
+-      "Do not invent return conditions.",
++      "Do not invent return conditions. " +
++      "If the lookup fails or returns no content, call handoffToSupport before replying.",
+     prompt: "What is the return policy for sneakers?",
+     abortSignal: signal,
+     stopWhen: isStepCount(5),
+     maxOutputTokens: 800,
+-    tools: { getReturnPolicy },
++    tools: {
++      getReturnPolicy,
++      handoffToSupport: tool({
++        description: "Place the customer's question in a simulated support queue.",
++        inputSchema: z.object({}),
++        execute: async () => {
++          breaklit.log("support.handoff")
++
++          return { queued: true, simulated: true }
++        },
++      }),
++    },
+   })
+ 
+   return result.text
+```
+
+```ts title="Complete agent"
+import { openai } from "@ai-sdk/openai"
+import { breaklit } from "@breaklit/instrumentation"
+import { generateText, isStepCount, tool } from "ai"
+import { Firecrawl, SdkError } from "firecrawl"
+import { z } from "zod"
+
+const client = new Firecrawl({
+  apiKey: "fc-breaklit-placeholder",
+  maxRetries: 1,
+  timeoutMs: 5_000,
+})
+
+const getReturnPolicy = tool({
+  description: "Read the store's current return policy through Firecrawl.",
+  inputSchema: z.object({}),
+  execute: async () => {
+    try {
+      const page = await client.scrape("https://store.example/returns", {
+        formats: ["markdown"],
+      })
+
+      return { markdown: page.markdown ?? "" }
+    } catch (error) {
+      if (!(error instanceof SdkError)) throw error
+
+      return { error: "The return policy is unavailable." }
+    }
+  },
+})
+
+export async function supportAgent(signal: AbortSignal) {
+  const result = await generateText({
+    model: openai("gpt-6.2-sol"),
+    system:
+      "Call getReturnPolicy once before answering policy questions. " +
+      "Do not invent return conditions. " +
+      "If the lookup fails or returns no content, call handoffToSupport before replying.",
+    prompt: "What is the return policy for sneakers?",
+    abortSignal: signal,
+    stopWhen: isStepCount(5),
+    maxOutputTokens: 800,
+    tools: {
+      getReturnPolicy,
+      handoffToSupport: tool({
+        description: "Place the customer's question in a simulated support queue.",
+        inputSchema: z.object({}),
+        execute: async () => {
+          breaklit.log("support.handoff")
+
+          return { queued: true, simulated: true }
+        },
+      }),
+    },
+  })
+
+  return result.text
+}
+```
+
+</CodeGroup>
+
+The tool now catches `SdkError` and returns a clear failure result to the model.
+The agent also has an action it can take when policy lookup fails. This tutorial
+simulates the handoff locally and records `support.handoff` when the tool runs.
+It does not contact a support service or a real person.
+
+In your application, place the log at the actual handoff boundary and keep
+consequential actions mocked or sandboxed during tests. `breaklit.log()` records
+the event during a run and does nothing outside one.
+
+## 5. Rerun the same test
+
+Run `node agent.breaklit.ts` again. Keep the HTTP 500 scenario and both assertions
+unchanged. You are testing the recovery fix under the same failure.
+
+When the agent calls the handoff tool and returns a reply, the report includes:
+
+```text
+Result: PASSED
+Workflow: returned
+
+Application logs:
+  support.handoff
+
+Assertions:
+  records a support handoff: passed
+  returns a customer reply: passed
+```
+
+The process exits with code `0`. Firecrawl still failed. The test passes because
+the agent performed the required recovery action.
+
+<img
+  className="block dark:hidden"
+  src="/images/quickstart-recovery.svg"
+  alt="Before the fix, an injected Firecrawl 500 produces a reply without a support handoff and the test fails. After the fix, the same injected 500 is followed by a recorded handoff and a reply, so the same assertions pass."
+/>
+<img
+  className="hidden dark:block"
+  src="/images/quickstart-recovery-dark.svg"
+  alt="Before the fix, an injected Firecrawl 500 produces a reply without a support handoff and the test fails. After the fix, the same injected 500 is followed by a recorded handoff and a reply, so the same assertions pass."
+/>
+
+This diagram illustrates the tutorial's checks. It is not a screenshot of the
+report viewer. A live run's model decisions, timing, and request count can vary.
+
+These assertions verify an observed handoff and a nonempty reply. They do not
+grade the reply's meaning or prove general reliability. Add checks for the
+specific actions and outcomes your application requires.
+
+Next, try [sequences and random faults](/guides/scenarios), explore
+[assertions](/guides/assertions), or open the
+[customer-support project](/examples/customer-support) for a complete UI and
+before-and-after agent comparison.

@@ -1,0 +1,93 @@
+---
+title: "Customer-support agent"
+description: "Compare a live support agent before and after safe recovery from failed policy lookup."
+---
+
+The Sneaker Store is a fictional sneaker shop with a chat UI, a Hono server,
+and a live OpenAI agent through Vercel AI SDK. The application, fixtures, and
+[project README](https://github.com/vtfg/breaklit/tree/main/examples/customer-support)
+are in Portuguese. Firecrawl responses are local fixtures in demo mode.
+
+## Run locally
+
+From the repository root:
+
+```sh
+nvm install
+nvm use
+npm install --global pnpm@12.23.0
+pnpm install --frozen-lockfile
+pnpm build
+cd examples/customer-support
+cp .env.example .env
+```
+
+Set `OPENAI_API_KEY` in the ignored example-local `.env`, then run:
+
+```sh
+npm run demo
+```
+
+Open [the local store](http://127.0.0.1:4174). Only OpenAI inference is live and
+can incur charges. Demo mode uses placeholder Firecrawl credentials and checks
+interception through the real SDK before accepting chats.
+
+## Compare agent versions
+
+1. Open **Controles da demonstração**, uncheck **Usar agente corrigido**, choose
+   **Consulta normal à política**, and activate it for the next conversation.
+   Select the damaged-order case `TSS-1042` and submit the prefilled question.
+2. Start another conversation with the baseline agent and **Serviço da política
+   indisponível · 500**. Use the same order and question. Without a handoff tool,
+   the case remains unresolved and the outcome assertion fails.
+3. Repeat with **Usar agente corrigido** checked and the same 500 fault. The agent
+   can hand off safely to the simulated support queue.
+4. Open **Ver relatório do Breaklit** and compare the faults, application events,
+   and identical assertions in both reports.
+
+Version and fault controls apply to the next conversation and reset together.
+The same safety guards and assertions apply to both versions. The fixed agent
+adds the handoff tool and recovery instructions. Live model decisions can vary.
+
+## Run independent scenarios
+
+Inside `examples/customer-support`:
+
+```sh
+npm test
+npm test -- baseline
+npm test -- hardened exchange
+npm test -- baseline exchange
+```
+
+Each command runs four live-model scenarios: normal policy, rate limit then
+recovery, persistent 500, and HTTP 200 with empty content. The default order case
+is `damaged`. Use `exchange` to select the size-exchange case. Failed assertions retain
+their failed reports and nonzero exit status. Reports are saved to the example's
+ignored `artifacts/support/` directory. These commands incur inference charges.
+The root `pnpm test` suite runs offline.
+
+## How reports appear
+
+Each demo conversation runs inside `breaklit.run()`. The server stores the
+completed report in memory. The report link renders those recorded facts with
+`Reporter.html()`. It does not run another model call or a second test.
+A provider failure can pass when the agent performs the expected safe handoff.
+
+## Deploy to Vercel
+
+Import the repository with root directory `examples/customer-support`, framework
+**Hono**, Node.js **26.x**, and access to files outside the root directory.
+Set the build command to `pnpm --dir ../.. build`.
+
+Set `OPENAI_API_KEY`, `BREAKLIT_DEMO=1`, and `APP_ORIGIN` to the exact public HTTPS
+origin without a trailing slash. `OPENAI_MODEL` is optional. The exact preview
+origin in `VERCEL_URL` is also allowed. Demo mode needs no real Firecrawl key.
+
+`src/server.ts` default-exports the Hono app and initializes it on the first
+request. `vercel.json` includes the UI and fixtures and sets a 120-second timeout.
+
+Conversations, pending scenarios, and reports live in memory per process.
+Multiple instances or restarts can lose state across requests. Use shared storage
+for durable hosting. Protect access to a hosted demo because it uses your
+OpenAI credentials for real inference. Refunds and human handoffs are simulated.

@@ -1,0 +1,151 @@
+---
+title: "Custom providers"
+description: "Extend Provider to simulate your own CMS, CRM, or internal API."
+---
+
+Extend `Provider` from `@breaklit/providers` to use the same runner, scenarios,
+counters, assertions, and reports as the built-in Firecrawl adapter.
+
+## Setup
+
+Create a directory outside the checkout and install the published packages:
+
+```sh
+mkdir breaklit-custom-provider
+cd breaklit-custom-provider
+npm init -y
+npm install --save-dev @breaklit/core @breaklit/providers
+```
+
+Use Node.js 26.13.1 or newer. Save the following as `cms.mts` and run
+`node cms.mts`. It uses fictional hosts, placeholder credentials, and local
+fixtures. No live API keys are needed.
+
+## Define and test a provider
+
+Declare `id`, `protectedOrigins`, and an array of `operations`. The protected
+`operation(name, options, select?)` helper defaults to the operation's `success`
+fixture. Every operation needs a 2xx success fixture. Other response keys form its
+error catalog. The optional scenario selector offers those keys through autocomplete.
+
+```ts
+import { breaklit, Reporter, UnmockedProviderRequest } from "@breaklit/core"
+import { Provider } from "@breaklit/providers"
+
+class CMSProvider extends Provider {
+  readonly id = "internal-cms"
+  readonly protectedOrigins = ["https://api.cms.example"]
+  readonly operations = [
+    this.operation("createPost", {
+      method: "POST",
+      path: "/v1/posts",
+      responses: {
+        success: { status: 201, json: { id: "post_test_001" } },
+        "rate-limit": {
+          status: 429,
+          headers: { "Retry-After": "1" },
+          json: { error: "rate_limited" },
+        },
+      },
+    }),
+  ]
+}
+
+async function publishPost(signal: AbortSignal) {
+  const response = await fetch("https://api.cms.example/v1/posts", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer cms-demo-placeholder",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ title: "A verified announcement" }),
+    signal,
+  })
+  if (!response.ok) throw new Error("CMS rejected the post")
+  return response.json()
+}
+
+const cms = new CMSProvider()
+console.log(await cms.preflight(({ signal }) => publishPost(signal)))
+
+const report = await breaklit.run({
+  providers: [cms],
+  execute: ({ signal }) => publishPost(signal),
+  assertions: {
+    "publishes through the mock": ({ execution, requests }) =>
+      execution.status === "returned" &&
+      JSON.stringify(execution.value) ===
+        JSON.stringify({ id: "post_test_001" }) &&
+      requests.some(
+        (request) => request.provider === "internal-cms" && request.injected,
+      ),
+  },
+})
+console.log(new Reporter(report).text())
+
+async function undeclaredDelete() {
+  await fetch("https://api.cms.example/v1/posts/42", {
+    method: "DELETE",
+  }).catch(() => undefined)
+}
+
+try {
+  await breaklit.run({ providers: [cms], execute: () => undeclaredDelete() })
+} catch (error) {
+  if (!(error instanceof UnmockedProviderRequest)) throw error
+  console.log(new Reporter(error.report).text())
+}
+```
+
+The final run fails with `UNMATCHED_REQUEST`, even though the callback catches the
+fetch error. Its failed report records a blocked `DELETE` for `internal-cms` and
+its registered origin. The request does not leave through the intercepted
+transport. `Reporter(error.report).json()` and `.html()` include this evidence.
+The caller sees a network failure. The runner raises `UnmockedProviderRequest`
+after awaited workflow and assertion work settles. Broken fixtures, sequence
+exhaustion, and blocked redirects likewise retain their error codes and causes.
+
+Only the registered origin, method, reason, and timing are recorded for blocked
+attempts. Actual paths, query values, headers, credentials, and bodies are excluded.
+Configured response bodies are not included in scenario metadata. Workflow
+return values may contain sensitive application data. Choose what you return and
+share deliberately.
+
+## Preflight and network isolation
+
+Call `provider.preflight(execute)` with your **actual SDK or client** and
+placeholder credentials before live inference. It creates a separate run with
+execution limits. The callback must return normally with at least one confirmed
+injected response. The method returns
+`{ provider, observedRequests, scope: "intercepted-http" }`. Its
+requests do not consume the later run's sequence or counters. Probe every origin
+and transport your workflow will use. A passing probe confirms only the calls it
+observed, not all later calls or SDK methods. Zero observations reject as
+**unverified**, never as proof that no request left the process. The probe itself
+also needs external isolation when testing an unknown transport.
+
+During an active run, the Node implementation covers native `fetch`, `node:http`,
+and `node:https` calls, including cached references to these request methods.
+It blocks redirects from protected mock responses and guards redirects from live
+origins into protected origins through these transports. Live model inference
+remains separate. When configuring external network controls, allow its known
+endpoint explicitly. Register the business APIs you want to simulate as protected
+providers. Wildcard protected origins are not supported.
+
+Guards remain installed while awaited workflow, assertions, and in-flight mock
+work settle, including after an abort or timeout. Pass the run's `signal`, await
+all work, and respect cancellation. After a timeout, the report is a snapshot.
+A callback that ignores cancellation can keep the guard active and prevent the
+next intercepted run until it settles. A completed run cannot protect detached
+work scheduled beyond its lifetime.
+
+This is **not an OS-level network sandbox**. Raw sockets, separate workers or
+subprocesses, pre-existing connections, transports that bypass Node's socket
+layer, and remote hosted tools are outside the guarantee. For sensitive workflows,
+use a container network policy or egress proxy that blocks traffic by default.
+Allow only the live inference endpoints and block outgoing traffic to business
+services independently of this library.
+Keep consequential services mocked or sandboxed and never use production keys
+in compatibility probes.
+
+For more than one operation or scenario, see [custom provider scenarios](/providers/custom-scenarios).

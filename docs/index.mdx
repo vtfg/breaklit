@@ -1,0 +1,43 @@
+---
+title: "Break your agents on purpose"
+sidebarTitle: "Introduction"
+description: "Inject API failures into real agent workflows and verify how they respond."
+---
+
+An agent can work when every API succeeds and still fail when a dependency
+returns an error or incomplete data. Breaklit lets you trigger those failures
+deliberately and check what your agent does next.
+
+Choose a fault, run your existing TypeScript agent with the real provider SDK,
+and assert the outcome. Test whether it retries, uses a fallback, hands off,
+or stops safely.
+
+The built-in adapter supports Firecrawl's `scrape` operation. Successful responses
+come from local fixtures. Matching requests never fall through to Firecrawl.
+You can also [define a custom provider](/providers/custom-providers) for your own API.
+
+<CardGroup cols={2}>
+  <Card title="Write your first test" href="/quickstart">
+    Break a live agent's policy lookup and verify that it hands off to support.
+  </Card>
+  <Card title="Explore the customer-support agent" href="/examples/customer-support">
+    Compare two live agents under the same failed policy lookup.
+  </Card>
+</CardGroup>
+
+## How a run works
+
+1. Choose a provider scenario and any local success fixtures.
+2. Execute your agent inside `breaklit.run()`.
+3. Assert the outcome and confirm that the intended fault was injected.
+4. Inspect the same report as terminal text, JSON, or an offline HTML page.
+
+Catching SDK errors is normal recovery behavior. A test passes when the agent
+meets your assertions, including safe recovery or handoff after a provider
+failure. A workflow that returns without assertions or an explicit execution
+expectation is unverified.
+
+Breaklit currently runs in Node.js. It observes HTTP attempts and application
+logs. Logical tool invocations and model reasoning are outside the current
+report. See
+[execution limits and isolation](/guides/limits-and-isolation) for the supported boundary.

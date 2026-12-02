@@ -12,3 +12,7 @@ artifacts/
 # internal docs
 /PROJECT.md
 /AGENTS.md
+
+# Mintlify local preview
+.mint/
+.mintlify/

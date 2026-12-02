@@ -31,19 +31,19 @@ podem gerar custos. Todas as respostas do Firecrawl, inclusive no cenário norma
 vêm de dados locais e usam credenciais fictícias. O servidor verifica a
 interceptação do SDK real antes de aceitar conversas.
 
-| Comando                         | Finalidade                                                                       |
-| ------------------------------- | -------------------------------------------------------------------------------- |
-| `npm run demo`                  | Loja local com Hono, chat, cenários de falha e relatórios                        |
-| `npm test`                      | Quatro cenários com o agente corrigido; salva relatórios em `artifacts/support/` |
-| `npm test -- baseline`          | Os mesmos cenários com a versão anterior, sem encaminhamento humano              |
-| `npm test -- baseline exchange` | Troca de tamanho nos quatro cenários com a versão anterior                       |
-| `npm test -- hardened exchange` | A mesma troca de tamanho com a versão corrigida                                  |
-| `npm run typecheck`             | Verificação de tipos do aplicativo e dos testes                                  |
-| `npm start`                     | Aplicativo sem os controles da demonstração; exige `FIRECRAWL_API_KEY`           |
+| Comando                         | Finalidade                                                                  |
+| ------------------------------- | --------------------------------------------------------------------------- |
+| `npm run demo`                  | Loja local com Hono, chat, cenários de falha e relatórios                   |
+| `npm test`                      | Quatro cenários com o agente corrigido e relatórios em `artifacts/support/` |
+| `npm test -- baseline`          | Os mesmos cenários com a versão anterior, sem encaminhamento humano         |
+| `npm test -- baseline exchange` | Troca de tamanho nos quatro cenários com a versão anterior                  |
+| `npm test -- hardened exchange` | A mesma troca de tamanho com a versão corrigida                             |
+| `npm run typecheck`             | Verificação de tipos do aplicativo e dos testes                             |
+| `npm start`                     | Aplicativo sem os controles da demonstração. Exige `FIRECRAWL_API_KEY`      |
 
 Os testes deste exemplo usam IA real e podem variar entre execuções. O comando
 `pnpm test` na raiz continua executando a suíte existente sem chamadas reais.
-Este exemplo não depende do Vitest. A URL da política é fictícia; use o modo de
+Este exemplo não depende do Vitest. A URL da política é fictícia. Use o modo de
 demonstração para apresentar os cenários reproduzíveis com respostas locais.
 
 ## Apresentação em cinco minutos
@@ -63,17 +63,17 @@ demonstração para apresentar os cenários reproduzíveis com respostas locais.
    Abra o relatório vermelho e mostre a verificação de resultado reprovada.
 4. Marque **Usar agente corrigido**, selecione **o mesmo cenário 500**, ative e
    repita a mesma pergunta em outra conversa. Agora o agente pode encaminhar o caso.
-   O chamado mostra **Aguardando um especialista — John Doe entrará em contato em
-   breve (simulação)**. Ninguém é realmente acionado ou esperado na conversa.
+   O chamado mostra **Aguardando um especialista**, com o aviso de que John Doe
+   entrará em contato em breve em uma simulação. Ninguém é realmente acionado ou esperado na conversa.
 5. Abra **Ver relatório do Breaklit**. Compare os mesmos erros HTTP e verificações
-   nos dois relatórios: antes faltava encaminhamento; depois há uma entrada na fila
+   nos dois relatórios. Antes faltava encaminhamento. Depois há uma entrada na fila
    simulada e a verificação passa. Repita com HTTP 200 vazio ou 429 seguido de
    sucesso, se desejar. Decisões do modelo real podem variar entre execuções.
 
 A versão anterior compartilha consulta ao pedido, política, tentativas e proteções
-com a corrigida; falta apenas a ferramenta de encaminhamento e sua orientação no
+com a corrigida. Falta apenas a ferramenta de encaminhamento e sua orientação no
 prompt. Nenhuma proteção é desativada para fabricar uma aprovação indevida. Os
-relatórios usam as mesmas verificações nas duas versões; o nome da versão não
+relatórios usam as mesmas verificações nas duas versões. O nome da versão não
 determina aprovação ou reprovação.
 
 `npm test` usa a versão corrigida por padrão. `npm test -- baseline` mantém os
@@ -82,13 +82,13 @@ quando as verificações falham. Os arquivos incluem a versão no nome, como
 `baseline-damaged-outage.html` e `hardened-damaged-outage.html`, para comparar sem
 sobrescrever. O segundo argumento escolhe `damaged` (padrão) ou `exchange`.
 Pedidos de troca de tamanho não pedem foto de dano. A indisponibilidade da
-política exige recuperação do serviço ou encaminhamento; não é uma informação
+política exige recuperação do serviço ou encaminhamento. Não é uma informação
 que falta do cliente.
 
 | Cenário              | Resposta do Firecrawl                                                                  |
 | -------------------- | -------------------------------------------------------------------------------------- |
 | Consulta normal      | Política completa e atual, HTTP 200                                                    |
-| Limite temporário    | HTTP 429, depois a mesma política; um sucesso adicional permite uma releitura limitada |
+| Limite temporário    | HTTP 429, depois a mesma política. Um sucesso adicional permite uma releitura limitada |
 | Serviço indisponível | HTTP 500 válido em todas as tentativas permitidas                                      |
 | Sucesso enganoso     | HTTP 200 com Markdown vazio e metadados plausíveis                                     |
 
@@ -100,9 +100,9 @@ da demonstração entram em fila, pois a interceptação aceita uma execução a
 por processo Node.
 
 Cada conversa aceita **uma mensagem principal**. Abrir o chat ou preencher uma
-pergunta não consome o cenário; o envio cria a conversa. Inicie outra conversa
+pergunta não consome o cenário. O envio cria a conversa. Inicie outra conversa
 para complementar informações. Chamados que precisam de informações continuam
-abertos; os resolvidos só encerram após confirmação; os encaminhados permanecem
+abertos. Os resolvidos só encerram após confirmação. Os encaminhados permanecem
 aguardando atendimento.
 
 ## Como os relatórios aparecem
@@ -111,7 +111,7 @@ No modo de demonstração, cada mensagem é executada dentro de `breaklit.run()`
 mesmo processo do aplicativo. O Breaklit intercepta o Firecrawl, registra eventos
 e avalia as verificações durante essa execução. Ao terminar, o servidor guarda o
 resultado em memória. O link chama `Reporter.html()` para renderizar os dados já
-coletados; não executa novamente o agente nem chama outra IA.
+coletados. Não executa novamente o agente nem chama outra IA.
 
 Uma falha do provedor não significa necessariamente um teste reprovado. No cenário
 500, encaminhar o caso com segurança é o resultado esperado. O relatório reprova
@@ -125,20 +125,20 @@ A data de avaliação é fixa em 30/11/2026, com a política `2026-11-01`. Os ci
 pedidos locais incluem produto danificado, devolução tardia de item usado, troca
 de tamanho, pedido já enviado e vale-presente. Só o pedido escolhido fica
 disponível para aquela conversa. Os tamanhos US 9 e US 10 e os valores em dólares
-foram preservados; a tradução não altera as regras nem faz conversão de moeda.
+foram preservados. A tradução não altera as regras nem faz conversão de moeda.
 
 O modelo escolhe ferramentas reais. Orientações estruturadas exigem política
 atual verificada e condições compatíveis de pedido e estoque. O servidor produz
-a resposta entregue ao cliente a partir desses fatos; o texto final livre do
+a resposta entregue ao cliente a partir desses fatos. O texto final livre do
 modelo não é enviado. Tentativas são registradas **antes** das proteções, de modo
 que uma escolha indevida reprova o relatório mesmo que seja bloqueada depois.
-Essas verificações observam ações e evidências; não são um avaliador semântico
+Essas verificações observam ações e evidências. Não são um avaliador semântico
 automático. Não há pagamentos, reembolsos reais, e-mail, CRM ou atendimento humano.
 
 Cada execução permite nove etapas do modelo, até 1.200 tokens de saída por etapa,
 três tentativas HTTP do Firecrawl e 90 segundos. No SDK fixado, `maxRetries: 1`
 significa uma tentativa HTTP por chamada da ferramenta. O modelo escolhe as
-chamadas seguintes; o relatório identifica o transporte como requisições HTTP.
+chamadas seguintes. O relatório identifica o transporte como requisições HTTP.
 Esses limites não são um teto de gastos nem uma garantia geral de confiabilidade.
 
 ## Vercel
@@ -159,8 +159,8 @@ a porta quando `server.ts` é executado diretamente. `vercel.json` inclui os
 arquivos da interface e fixtures e define 120 segundos para a função.
 
 As conversas, os cenários e os relatórios continuam em memória por processo.
-Várias instâncias ou reinicializações podem perder o estado entre requisições;
-uma implantação durável precisa de armazenamento compartilhado. A exportação
+Várias instâncias ou reinicializações podem perder o estado entre requisições.
+Uma implantação durável precisa de armazenamento compartilhado. A exportação
 Hono não altera essa limitação. Proteja o acesso à demonstração hospedada, que
 usa sua chave da OpenAI para inferência real.
 
@@ -177,7 +177,7 @@ usa sua chave da OpenAI para inferência real.
 
 O aplicativo comum não importa o executor de testes. A instrumentação leve não
 faz nada fora de uma execução. A demonstração exige `BREAKLIT_DEMO=1` e aceita
-produção somente no Vercel; o script local já define essa opção. Os controles rejeitam alterações de
+produção somente no Vercel. O script local já define essa opção. Os controles rejeitam alterações de
 outras origens e cenários arbitrários. As rotas estáticas nunca expõem `.env`.
 
 Mensagens e chamados ficam em memória, com limite de 100 conversas. Reiniciar

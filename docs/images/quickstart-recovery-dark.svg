@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="676" viewBox="0 0 720 676" role="img" aria-labelledby="title description">
+  <title id="title">The same failure, a better recovery</title>
+  <desc id="description">Before the fix, an injected Firecrawl HTTP 500 produces a reply without a support handoff and the test fails. After the fix, the same injected HTTP 500 is followed by support.handoff and a reply. Both assertions pass. This is an illustration, not a report screenshot.</desc>
+  <rect x="1" y="1" width="718" height="674" rx="22" fill="#111113" stroke="#3f3f46" stroke-width="2"/>
+  <g font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+    <text x="28" y="40" fill="#fbbf24" font-size="12" font-weight="700" letter-spacing="1.5">BREAKLIT QUICKSTART</text>
+    <text x="28" y="77" fill="#f4f4f5" font-size="27" font-weight="700">The same failure. A better recovery.</text>
+    <text x="28" y="106" fill="#a1a1aa" font-size="15">Keep the fault and assertions. Change the agent.</text>
+
+    <g>
+      <rect x="20" y="132" width="680" height="232" rx="16" fill="#1c1c20" stroke="#3f3f46"/>
+      <text x="44" y="170" fill="#f4f4f5" font-size="21" font-weight="650">Before the fix</text>
+      <rect x="576" y="146" width="100" height="32" rx="16" fill="#451a1a"/>
+      <text x="626" y="168" text-anchor="middle" fill="#fca5a5" font-size="14" font-weight="700">FAILED</text>
+      <path d="M52 210V294" stroke="#52525b" stroke-width="2"/>
+      <circle cx="52" cy="210" r="9" fill="#451a1a" stroke="#f87171" stroke-width="2"/>
+      <text x="78" y="216" fill="#f4f4f5" font-size="17" font-weight="600">Firecrawl scrape</text>
+      <rect x="436" y="194" width="240" height="29" rx="14" fill="#451a1a"/>
+      <text x="556" y="214" text-anchor="middle" fill="#fca5a5" font-size="14">Injected HTTP 500</text>
+      <circle cx="52" cy="252" r="9" fill="#27272a" stroke="#71717a" stroke-width="2"/>
+      <text x="78" y="258" fill="#f4f4f5" font-size="17">No support handoff recorded</text>
+      <circle cx="52" cy="294" r="9" fill="#27272a" stroke="#71717a" stroke-width="2"/>
+      <text x="78" y="300" fill="#f4f4f5" font-size="17">Customer reply returned</text>
+      <text x="44" y="341" fill="#fca5a5" font-size="15" font-weight="600">Handoff assertion fails. A reply alone is not enough.</text>
+    </g>
+
+    <g transform="translate(0 252)">
+      <rect x="20" y="132" width="680" height="232" rx="16" fill="#1c1c20" stroke="#3f3f46"/>
+      <text x="44" y="170" fill="#f4f4f5" font-size="21" font-weight="650">After the fix</text>
+      <rect x="576" y="146" width="100" height="32" rx="16" fill="#052e16"/>
+      <text x="626" y="168" text-anchor="middle" fill="#86efac" font-size="14" font-weight="700">PASSED</text>
+      <path d="M52 210V294" stroke="#52525b" stroke-width="2"/>
+      <circle cx="52" cy="210" r="9" fill="#451a1a" stroke="#f87171" stroke-width="2"/>
+      <text x="78" y="216" fill="#f4f4f5" font-size="17" font-weight="600">Firecrawl scrape</text>
+      <rect x="436" y="194" width="240" height="29" rx="14" fill="#451a1a"/>
+      <text x="556" y="214" text-anchor="middle" fill="#fca5a5" font-size="14">The same injected HTTP 500</text>
+      <circle cx="52" cy="252" r="9" fill="#052e16" stroke="#4ade80" stroke-width="2"/>
+      <path d="m48 252 3 3 5-6" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="78" y="258" fill="#f4f4f5" font-size="17" font-weight="600">support.handoff recorded</text>
+      <circle cx="52" cy="294" r="9" fill="#27272a" stroke="#71717a" stroke-width="2"/>
+      <text x="78" y="300" fill="#f4f4f5" font-size="17">Customer reply returned</text>
+      <text x="44" y="341" fill="#86efac" font-size="15" font-weight="600">Both assertions pass. The agent takes the required action.</text>
+    </g>
+    <text x="28" y="651" fill="#a1a1aa" font-size="13">Illustration of the tutorial's checks. Actual live runs can vary.</text>
+  </g>
+</svg>

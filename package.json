@@ -15,7 +15,9 @@
     "check": "biome check .",
     "check:packages": "pnpm --filter './packages/*' -r exec publint --pack pnpm --strict",
     "test": "vitest run",
-    "pack:release": "pnpm build && pnpm check:packages && pnpm --filter './packages/*' -r pack --pack-destination artifacts"
+    "pack:release": "pnpm build && pnpm check:packages && pnpm --filter './packages/*' -r pack --pack-destination artifacts",
+    "docs:dev": "pnpm --dir docs start",
+    "docs:check": "pnpm --dir docs check"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

@@ -1,0 +1,49 @@
+---
+title: "Execution limits and isolation"
+description: "Understand request budgets, cancellation, protected origins, and supported transports."
+---
+
+## Request budgets
+
+Each operation has a default 20-call budget. A random scenario can set its own
+`maxCalls`. A run-level `maxCalls` caps every operation. When both are explicit,
+the lower limit wins. The over-budget attempt is counted and recorded as
+`MAX_CALLS_EXCEEDED`, but receives no scenario response. The signal is aborted and
+the report fails even if the workflow catches the error.
+
+## Timeouts and cancellation
+
+`timeoutMs` defaults to 30,000 milliseconds and includes assertion work. The
+callback receives `{ signal }`. Pass it to workflow operations that support
+cancellation. A timeout returns a failed snapshot with `EXECUTION_TIMEOUT`.
+`execution.status: "pending"` means the callback
+had not settled when that snapshot was taken. Assertions can likewise be pending
+or not evaluated at the deadline.
+
+The interceptor stays installed until cancelled workflows, assertions, and
+pending mock responses settle. Later protected requests are blocked during that
+cleanup. Run intercepted workflows one at a time. Overlapping sessions are rejected.
+Await all spawned work. In-process deadlines cannot forcibly terminate JavaScript
+that never yields, detached tasks, or work that ignores cancellation.
+
+## Supported transports
+
+Verified transports include Node's native `fetch` and `node:https`, cached
+references to these request methods, and the installed Firecrawl SDK's
+HTTP client. Browser execution, raw sockets, subprocesses, streaming faults,
+pre-existing connections, and transports bypassing Node's socket layer are outside
+the supported boundary. Requests to unrelated origins remain live. SDK API-origin
+overrides must match the configured protected origin. The Firecrawl adapter uses
+the SDK's default `https://api.firecrawl.dev` origin.
+
+## Configuration and interception errors
+
+Breaklit rejects invalid configuration before the workflow runs. Requests to unmatched
+protected endpoints, broken mocks, and exhausted sequences reject with
+`UnmockedProviderRequest`, which
+retains a failed `.report` for JSON, terminal, or HTML inspection. These engine
+errors indicate a test setup or interception failure. Simulated SDK errors remain
+part of the workflow's execution outcome.
+
+The supported runtime is Node.js 26.13.1 or newer, with ESM and CommonJS builds.
+Compatibility is tested with Firecrawl 4.57.0 and MSW 3.0.8.

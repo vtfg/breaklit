@@ -1,0 +1,139 @@
+---
+title: "Custom provider scenarios"
+description: "Combine multiple operations, protected origins, response fixtures, sequences, and seeded randomness."
+---
+
+This example uses `SequenceScenario` and `RandomScenario` to combine response
+fixtures. Follow the [custom provider setup](/providers/custom-providers#setup), save it
+as `advanced-cms.mts`, and run `node advanced-cms.mts`.
+
+```ts
+import {
+  breaklit,
+  RandomScenario,
+  Reporter,
+  SequenceScenario,
+} from "@breaklit/core"
+import { Provider } from "@breaklit/providers"
+
+class AdvancedCMSProvider extends Provider {
+  readonly id = "internal-cms"
+  readonly protectedOrigins = [
+    "https://api.cms.example",
+    "https://archive.cms.example",
+  ]
+  readonly operations
+
+  constructor(mode = "sequence") {
+    super()
+    this.operations = [
+      this.operation(
+        "createPost",
+        {
+          method: "POST",
+          path: "/v1/posts",
+          responses: {
+            success: { status: 201, json: { id: "post_test_001" } },
+            "rate-limit": { status: 429, json: { error: "rate_limited" } },
+            "network-error": { networkError: true },
+          },
+        },
+        (responses) =>
+          mode === "sequence"
+            ? new SequenceScenario([responses["rate-limit"], responses.success])
+            : new RandomScenario({
+                seed: 42,
+                failureRate: 0.5,
+                maxCalls: 5,
+                errors: [responses["rate-limit"], responses["network-error"]],
+                success: responses.success,
+              }),
+      ),
+      this.operation("listPosts", {
+        method: "GET",
+        path: "/v1/posts",
+        query: { state: "draft" },
+        responses: { success: { status: 200, json: [] } },
+      }),
+      this.operation("archiveStatus", {
+        origin: "https://archive.cms.example",
+        method: "GET",
+        path: "/v1/status",
+        responses: { success: { status: 200, json: { ready: true } } },
+      }),
+    ]
+  }
+}
+
+async function agent(signal: AbortSignal) {
+  await fetch("https://api.cms.example/v1/posts?state=draft", { signal })
+  await fetch("https://archive.cms.example/v1/status", { signal })
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      const response = await fetch("https://api.cms.example/v1/posts", {
+        method: "POST",
+        headers: { Authorization: "Bearer cms-demo-placeholder" },
+        signal,
+      })
+      if (response.ok) return response.json()
+    } catch (error) {
+      signal.throwIfAborted()
+      if (!(error instanceof TypeError)) throw error
+    }
+  }
+  return { status: "unavailable" }
+}
+
+for (const mode of ["sequence", "random"]) {
+  const report = await breaklit.run({
+    name: `CMS ${mode}`,
+    providers: [new AdvancedCMSProvider(mode)],
+    execute: ({ signal }) => agent(signal),
+    maxCalls: 5,
+    timeoutMs: 5_000,
+    assertions: {
+      "returns a post or stops safely": ({ execution }) =>
+        execution.status === "returned" &&
+        (JSON.stringify(execution.value) ===
+          JSON.stringify({ id: "post_test_001" }) ||
+          JSON.stringify(execution.value) ===
+            JSON.stringify({ status: "unavailable" })),
+    },
+  })
+  console.log(new Reporter(report).text())
+}
+```
+
+Each operation defaults to the first protected origin. Set `origin` to select
+another registered host. **Both** origins are protected in full, including undeclared
+routes. Methods and paths match exactly. The helper defaults to `query: {}`,
+rejecting any query parameters. Explicit query matchers require exactly those
+keys and string values, with no duplicates or extras. Query order does not matter.
+Object providers without a `query` matcher continue to ignore query parameters,
+as does the built-in Firecrawl adapter.
+
+Each origin belongs to one provider. Combine operations on a shared API host
+in the same subclass. Duplicate provider or operation IDs, invalid origins,
+ambiguous matchers, unknown selected response IDs, and missing success fixtures
+fail before `execute` runs.
+Origins must be HTTP(S) origins without credentials, paths, queries, or fragments.
+Wildcard hosts are rejected.
+Response status and headers must be valid for the Fetch `Response` constructor.
+A fixture with `{ networkError: true }` simulates a transport failure without an
+HTTP status. An error response needs the body and headers your **actual SDK**
+expects. The fictional CMS uses `{ error: "rate_limited" }`. Other APIs may
+require a different shape.
+Some SDKs return errors as data rather than throwing them. Test the real caller.
+
+Fixtures are snapshotted at provider configuration time. Each request gets a
+fresh response body. Use inline JSON as above, import a local JSON file with
+`with { type: "json" }`, or load JSON before constructing the subclass and place
+the parsed value in the fixture's `json` field. Invalid JSON must fail before the
+workflow. Fixture fingerprints are recorded without storing their body or path.
+
+Matching HTTP attempts advance the operation's counter, including automatic SDK
+retries. Sequences exhaust instead of repeating or contacting the real service.
+Reusing a provider starts counters at one for each run. Random seeds replay fault
+selection for the same observed request order, not live-model decisions. Existing
+`maxCalls`, deadlines, required faults, and assertions work unchanged. Check
+`requests`, `counters`, `coverage`, and `blockedRequests` in the report.

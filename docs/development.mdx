@@ -1,0 +1,71 @@
+---
+title: "Development"
+description: "Set up the workspace, run checks, edit documentation, and prepare release artifacts."
+---
+
+## Set up the checkout
+
+```sh
+git clone https://github.com/vtfg/breaklit.git
+cd breaklit
+nvm install
+nvm use
+npm install --global pnpm@12.23.0
+pnpm install --frozen-lockfile
+```
+
+## Commands
+
+Node.js is pinned in `.nvmrc`, and pnpm is pinned in `package.json`. Run these
+commands from the repository root:
+
+| Command               | Purpose                                               |
+| --------------------- | ----------------------------------------------------- |
+| `pnpm build`          | Build all libraries with tsup through Turborepo       |
+| `pnpm dev`            | Watch and rebuild all libraries                       |
+| `pnpm typecheck`      | Check library and integration test types              |
+| `pnpm lint`           | Run the root Biome lint rules                         |
+| `pnpm format`         | Format supported files with Biome                     |
+| `pnpm check`          | Check formatting, lint rules, and import organization |
+| `pnpm check:packages` | Validate package exports and contents after building  |
+| `pnpm pack:release`   | Build, validate, and pack all release libraries       |
+| `pnpm test`           | Run source tests without building                     |
+
+CI runs a frozen install, Biome, documentation checks, type checks, source tests,
+builds, and strict publint checks on pull requests and pushes to main. Package
+tests live beside their libraries in `tests/`, including provider SDK integration tests. Example
+tests live inside their projects and declare their dependencies locally. Add
+tests for the behavior you change and run these checks before submitting a
+pull request. Runtime dependencies stay independent of provider SDKs and agent
+frameworks.
+
+## Documentation
+
+The Mintlify site lives in `docs/`, with navigation and appearance in
+`docs/docs.json` and one MDX file per page.
+
+```sh
+pnpm docs:dev
+pnpm docs:check
+```
+
+The preview runs locally at port 3000 without opening a browser automatically.
+`docs:check` validates the site and checks internal links. Add new pages to
+`docs.json` navigation. The CLI version is pinned in `docs/package.json`.
+See Mintlify's [configuration guide](https://www.mintlify.com/docs/organize/settings)
+and [CLI reference](https://www.mintlify.com/docs/cli/commands).
+
+To host the site, connect the repository in Mintlify and select `docs/` as the
+documentation directory. Local preview and validation do not publish a site.
+
+## Release preparation
+
+`pnpm pack:release` builds and validates the libraries, then writes tarballs for
+their current versions to `artifacts/`. Core, HTTP, instrumentation, and providers
+use the same version. Install their matching tarballs together when testing a
+release candidate outside this checkout. Packing prepares local artifacts
+without publishing them to npm.
+
+Release notes are maintained in [CHANGELOG.md](https://github.com/vtfg/breaklit/blob/main/CHANGELOG.md).
+After publishing the matching npm packages, pushing a `v<version>` tag creates a
+GitHub release using that version's dated changelog entry.

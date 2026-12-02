@@ -1,8 +1,12 @@
 packages:
   - "packages/*"
   - "examples/*"
+  - "docs"
 allowBuilds:
+  "@parcel/watcher": false
   esbuild: true
+  keytar: false
+  sharp: false
 # tsup still needs the JavaScript compiler API for declaration generation.
 packageExtensions:
   tsup@9.0.0:
@@ -13,3 +17,6 @@ overrides:
 minimumReleaseAgeExclude:
   - "@types/node@26.6.11"
   - firecrawl@4.57.0
+  - "@mintlify/cli@4.1.120"
+  - "@mintlify/package-builder@0.0.221"
+  - mint@4.3.120
