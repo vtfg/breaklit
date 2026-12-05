@@ -2,6 +2,43 @@
 
 ## Unreleased
 
+## 0.2.0 — 2026-12-05
+
+### Breaking changes
+
+- Import `log` directly from `@breaklit/instrumentation`. The package no longer
+  exports a `breaklit` object. Replace `breaklit.log(...)` with `log(...)` in
+  application instrumentation. `@breaklit/core` retains `breaklit.run()` and
+  `breaklit.log()`.
+- Rename the recorded entry types: `LogEvent` is now `Log`, and `RequestEvent`
+  is now `RecordedRequest`. Update type imports from instrumentation and core.
+  Execution tracing uses `Trace` for entries in the `traces` collection.
+- Use matching 0.2.0 versions of all four Breaklit packages for the updated shared
+  logging and tracing context.
+
+### Added
+
+- Export generic `trace(name, fn)` from instrumentation. Record nested function
+  spans while preserving types, receivers, return values, native promises, and
+  original thrown values.
+- Include `traces` and `droppedSpans` in reports and assertions. Correlate HTTP
+  attempts, blocked requests, and application logs through `spanId`.
+- Show execution spans and correlation IDs in terminal reports. Keep trace data
+  in JSON without recording arguments, results, or error messages in spans.
+- Bound trace retention with `tracing.maxSpans`, preserve timeout snapshots, and
+  report incomplete capture without changing application execution.
+- Trace every customer-support tool handler and document the new API with an
+  SDK retry example. Nested HTML span visualization remains a later feature.
+
+### Changed
+
+- Move public documentation to Mintlify, with a tutorial showing a real agent,
+  a failing provider lookup, behavioral assertions, and a recovery fix.
+- Keep customer support as the complete agent example with its own dependencies
+  and an English README. The application's UI and prompts remain Portuguese.
+- Consolidate core error classes in `errors.ts` and inline report assets in
+  `html.ts`.
+
 ## 0.1.1 — 2026-12-01
 
 - Fix interception of requests made through cached native `fetch` and HTTPS

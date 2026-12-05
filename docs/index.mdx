@@ -37,7 +37,8 @@ meets your assertions, including safe recovery or handoff after a provider
 failure. A workflow that returns without assertions or an explicit execution
 expectation is unverified.
 
-Breaklit currently runs in Node.js. It observes HTTP attempts and application
-logs. Logical tool invocations and model reasoning are outside the current
-report. See
+Breaklit runs in Node.js. It observes HTTP attempts, application logs, and
+functions explicitly wrapped with [`trace()`](/guides/tracing), including agent
+tools. Reports connect these events through span IDs without recording model
+reasoning. See
 [execution limits and isolation](/guides/limits-and-isolation) for the supported boundary.

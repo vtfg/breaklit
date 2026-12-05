@@ -8,12 +8,16 @@ attempting publication or handing off to a human. Install the instrumentation
 package in your application. It has no runtime package dependencies and requires
 Node.js 26.13.1 or newer.
 
-The direct `log` export is unreleased. Until the next release, use matching
-[local builds](/development#release-preparation) of the Breaklit packages rather
-than the published 0.1.1 packages.
+The direct `log` export requires Breaklit 0.2.0 or newer. Use matching versions
+of the Breaklit packages. When upgrading from 0.1.1, replace the instrumentation
+package's `breaklit.log()` calls with `log()`. The core runner's `breaklit.log()`
+remains available.
+
+The recorded entry type is now `Log`. Replace `LogEvent` in type imports when
+upgrading from 0.1.1.
 
 ```sh
-npm install @breaklit/instrumentation
+npm install @breaklit/instrumentation@0.2.0
 ```
 
 ```ts

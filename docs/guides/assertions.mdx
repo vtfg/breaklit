@@ -5,8 +5,10 @@ description: "Verify recovery behavior and require proof that the intended fault
 
 Use named `assertions` to define what your agent must do under a fault. Each
 callback receives `execution`, `counters`, `requests`, `scenarios`, `coverage`,
-`logs`, `droppedLogs`, `runId`, `providers`, `blockedRequests`, and the run's abort
-`signal`.
+`logs`, `droppedLogs`, `traces`, `droppedSpans`, `runId`, `providers`,
+`blockedRequests`, and the run's abort `signal`. Use [`traces`](/guides/tracing)
+to distinguish function calls from SDK retries without renaming the imported
+`trace()` function.
 
 A check passes when it returns `true` or completes without throwing. You can also
 use Node's assertion functions. Returning `false`, throwing, or rejecting fails

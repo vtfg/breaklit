@@ -1,7 +1,7 @@
 {
   "name": "@breaklit/instrumentation",
-  "version": "0.1.1",
-  "description": "Run-scoped application events without a dependency on the Breaklit test engine.",
+  "version": "0.2.0",
+  "description": "Run-scoped application logs and execution tracing without a dependency on the Breaklit test engine.",
   "type": "module",
   "sideEffects": false,
   "main": "./dist/main.cjs",

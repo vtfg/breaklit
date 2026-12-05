@@ -24,6 +24,10 @@ The entry types exported by `@breaklit/core` are `RecordedRequest`, `Log`, and
 `Trace` for `requests`, `logs`, and `traces` respectively. Instrumentation also
 exports `Log` and `Trace`.
 
+When upgrading from 0.1.1, replace the old `RequestEvent` and `LogEvent` type
+imports with `RecordedRequest` and `Log`. The request and log data fields remain
+compatible. `traces` is new in 0.2.0.
+
 ## Local HTML viewer
 
 `Reporter.html()` creates a standalone offline viewer from the same sanitized

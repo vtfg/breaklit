@@ -22,6 +22,7 @@ npm install firecrawl@4.57.0
 - [Quickstart](docs/quickstart.mdx)
 - [Firecrawl](docs/providers/firecrawl.mdx) and [scenarios](docs/guides/scenarios.mdx)
 - [Assertions](docs/guides/assertions.mdx), [logs](docs/guides/logging.mdx), and [reports](docs/guides/reports.mdx)
+- [Execution tracing](docs/guides/tracing.mdx)
 - [Execution limits and isolation](docs/guides/limits-and-isolation.mdx)
 - [Custom providers](docs/providers/custom-providers.mdx)
 

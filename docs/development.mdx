@@ -69,3 +69,19 @@ without publishing them to npm.
 Release notes are maintained in [CHANGELOG.md](https://github.com/vtfg/breaklit/blob/main/CHANGELOG.md).
 After publishing the matching npm packages, pushing a `v<version>` tag creates a
 GitHub release using that version's dated changelog entry.
+
+For 0.2.0, run these commands from the repository root after preparing and
+checking the tarballs. Sign in first if your npm session has expired:
+
+```sh
+npm login --registry=https://registry.npmjs.org
+npm publish artifacts/breaklit-instrumentation-0.2.0.tgz --access public
+npm publish artifacts/breaklit-http-0.2.0.tgz --access public
+npm publish artifacts/breaklit-core-0.2.0.tgz --access public
+npm publish artifacts/breaklit-providers-0.2.0.tgz --access public
+```
+
+Publish dependencies before their dependents, in the order shown. Complete any
+npm authorization prompts in your terminal or browser. After all four publishes
+succeed, tag the release commit as `v0.2.0` and push that tag. The GitHub release
+title will be `0.2.0`.
