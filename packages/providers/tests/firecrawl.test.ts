@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { setImmediate as nextTurn } from "node:timers/promises"
 import { breaklit, Reporter } from "@breaklit/core"
+import { trace } from "@breaklit/instrumentation"
 import { Firecrawl, SdkError } from "firecrawl"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -185,23 +186,32 @@ describe("Firecrawl SDK integration", () => {
     })
   })
 
-  it("consumes sequence steps for SDK-generated retries", async () => {
+  it("distinguishes SDK retries from separate traced calls", async () => {
     const retryingClient = new Firecrawl({
       apiKey: "api-key-goes-here",
       apiUrl: "https://api.firecrawl.dev",
       timeoutMs: 1_000,
       backoffFactor: 0,
+      maxRetries: 3,
     })
+    const scrape = trace("scrapeWebsite", () =>
+      retryingClient.scrape("https://example.com"),
+    )
 
     const report = await breaklit.run({
       providers: [
         firecrawl({
-          scrape: firecrawl.scrape.sequence(["bad-gateway", "success"], {
-            successFixture: { markdown: "# Local fixture" },
-          }),
+          scrape: firecrawl.scrape.sequence(
+            ["bad-gateway", "bad-gateway", "success", "success"],
+            { successFixture: { markdown: "# Local fixture" } },
+          ),
         }),
       ],
-      execute: () => retryingClient.scrape("https://example.com"),
+      execute: async () => {
+        await scrape()
+
+        return scrape()
+      },
       requiredFaults: [
         {
           provider: "firecrawl",
@@ -214,7 +224,12 @@ describe("Firecrawl SDK integration", () => {
         "recovers the page": ({ execution }) =>
           execution.status === "returned" &&
           execution.value.markdown === "# Local fixture",
-        "retries once": ({ counters }) => counters[0]?.count === 2,
+        "observes two calls and four HTTP attempts": ({
+          trace: events,
+          counters,
+        }) =>
+          events?.filter((event) => event.kind === "span-start").length === 2 &&
+          counters[0]?.count === 4,
       },
     })
 
@@ -224,7 +239,7 @@ describe("Firecrawl SDK integration", () => {
         status: "returned",
         value: { markdown: "# Local fixture" },
       },
-      counters: [{ provider: "firecrawl", operation: "scrape", count: 2 }],
+      counters: [{ provider: "firecrawl", operation: "scrape", count: 4 }],
       coverage: {
         requirements: [
           { fault: "bad-gateway", number: 1, status: "exercised" },
@@ -234,7 +249,7 @@ describe("Firecrawl SDK integration", () => {
             faults: [
               { fault: "rate-limit", status: "not-scheduled", numbers: [] },
               { fault: "server-error", status: "not-scheduled", numbers: [] },
-              { fault: "bad-gateway", status: "exercised", numbers: [1] },
+              { fault: "bad-gateway", status: "exercised", numbers: [1, 2] },
               { fault: "network-error", status: "not-scheduled", numbers: [] },
               {
                 fault: "malformed-response",
@@ -249,7 +264,9 @@ describe("Firecrawl SDK integration", () => {
             ],
             steps: [
               { number: 1, outcome: "bad-gateway", status: "exercised" },
-              { number: 2, outcome: "success", status: "exercised" },
+              { number: 2, outcome: "bad-gateway", status: "exercised" },
+              { number: 3, outcome: "success", status: "exercised" },
+              { number: 4, outcome: "success", status: "exercised" },
             ],
           },
         ],
@@ -257,14 +274,17 @@ describe("Firecrawl SDK integration", () => {
     })
 
     expect(
-      report.requests.map(({ number, outcome, status }) => ({
+      report.requests.map(({ number, outcome, status, spanId }) => ({
         number,
         outcome,
         status,
+        spanId,
       })),
     ).toEqual([
-      { number: 1, outcome: "bad-gateway", status: 502 },
-      { number: 2, outcome: "success", status: 200 },
+      { number: 1, outcome: "bad-gateway", status: 502, spanId: "span-1" },
+      { number: 2, outcome: "bad-gateway", status: 502, spanId: "span-1" },
+      { number: 3, outcome: "success", status: 200, spanId: "span-1" },
+      { number: 4, outcome: "success", status: 200, spanId: "span-2" },
     ])
 
     expect(dns.lookup).not.toHaveBeenCalled()

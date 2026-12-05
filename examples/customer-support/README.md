@@ -139,7 +139,10 @@ CRM actions, and human support are simulated.
 Each run allows nine model steps, up to 1,200 output tokens per step, three
 Firecrawl HTTP attempts, and 90 seconds. In the pinned SDK, `maxRetries: 1`
 means one HTTP attempt per tool call. The model chooses subsequent tool calls.
-Reports identify the transport activity as HTTP requests. These limits do not
+Each tool handler uses `trace()` from `@breaklit/instrumentation`. Terminal and
+JSON reports include its span and correlate its HTTP attempts and application
+logs through `spanId`. The HTML timeline currently shows HTTP requests and logs.
+These limits do not
 set a monetary spending cap or establish general reliability.
 
 ## Vercel

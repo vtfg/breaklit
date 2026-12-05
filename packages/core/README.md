@@ -21,5 +21,12 @@ can be configured with `logging`. See the
 [instrumentation guide](https://github.com/vtfg/breaklit/blob/main/docs/guides/logging.mdx)
 for capture limits, redaction, and lifecycle boundaries.
 
+Import `trace(name, fn)` from `@breaklit/instrumentation` to record function
+boundaries. Reports and assertions receive `trace` events, while HTTP attempts
+and logs carry the enclosing `spanId`. Configure `tracing.maxSpans` to bound
+capture. Dropped spans fail the run without changing function execution.
+Terminal and JSON reports include traces. Nested HTML visualization is planned
+next. See the [tracing guide](https://github.com/vtfg/breaklit/blob/main/docs/guides/tracing.mdx).
+
 See the [Breaklit guide](https://github.com/vtfg/breaklit/blob/main/docs/quickstart.mdx) for setup,
 assertions, seeded replay, budgets, and supported runtime limits.

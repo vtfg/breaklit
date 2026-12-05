@@ -8,6 +8,10 @@ attempting publication or handing off to a human. Install the instrumentation
 package in your application. It has no runtime package dependencies and requires
 Node.js 26.13.1 or newer.
 
+The direct `log` export is unreleased. Until the next release, use matching
+[local builds](/development#release-preparation) of the Breaklit packages rather
+than the published 0.1.1 packages.
+
 ```sh
 npm install @breaklit/instrumentation
 ```
@@ -23,8 +27,8 @@ async function publishPost() {
 `log(name, data?)` is synchronous and returns `undefined`. Outside a
 Breaklit workflow it is a no-op and does not inspect metadata. Inside the
 workflow it records a named event using Node's `AsyncLocalStorage`, without
-requiring a context argument in application functions. The core runner also
-exposes the same function as `breaklit.log()`.
+requiring a context argument in application functions. The runner collects
+these events in the report's `logs` and makes them available to assertions.
 
 Events contain `kind: "log"`, `runId`, `seq`, `name`, `timestamp` (Unix
 milliseconds), and `startedAtMs` (elapsed time since run setup). `seq` orders
@@ -32,9 +36,9 @@ application logs within one run. HTTP requests have separate numbers. The order
 of events does not establish cause and effect between concurrent tasks. Run IDs
 and timestamps change between runs.
 
-The direct `log` export is unreleased. Until the next release, use matching
-workspace builds of the Breaklit packages. Published version 0.1.1 uses
-`breaklit.log()` from instrumentation.
+Inside a function wrapped with [`trace()`](/guides/tracing), logs also carry its
+`spanId`. This connects an application event to its enclosing function call
+without inferring relationships from timestamps.
 
 ## Metadata policy
 
@@ -91,8 +95,8 @@ session restriction. Logs observe instrumented code paths and do not enforce
 permissions or network isolation. An absent event means it was not observed,
 not that an uninstrumented external effect was impossible.
 
-`@breaklit/core` manages recording through `RunLogs`. Use `log()` in
-application code.
+Use `log()` in application code. The runner manages recording and capture
+lifecycle automatically.
 
 ## Assert on application events
 

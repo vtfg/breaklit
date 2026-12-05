@@ -1,4 +1,9 @@
-import type { LogEvent, LogOptions } from "@breaklit/instrumentation"
+import type {
+  LogEvent,
+  LogOptions,
+  TraceEvent,
+  TraceOptions,
+} from "@breaklit/instrumentation"
 
 import type { RandomScenario } from "./random"
 import type { SequenceScenario } from "./sequence"
@@ -44,6 +49,7 @@ export interface BlockedRequest {
     | "SESSION_ABORTED"
     | "REDIRECT_BLOCKED"
   startedAtMs: number
+  spanId?: string
 }
 
 export interface RunContext {
@@ -60,6 +66,7 @@ export interface RunOptions<T> {
   requiredFaults?: readonly RequiredFault[]
   expectExecution?: "returned" | "threw"
   logging?: LogOptions
+  tracing?: TraceOptions
 }
 
 export interface RequestCounter {
@@ -83,6 +90,7 @@ export interface RequestEvent {
   status?: number
   startedAtMs: number
   durationMs: number
+  spanId?: string
 }
 
 export interface ScenarioConfiguration {
@@ -111,6 +119,8 @@ export interface RunMetrics {
   runId: string
   logs: LogEvent[]
   droppedLogs: number
+  trace?: TraceEvent[]
+  droppedSpans?: number
   scenarios: ScenarioConfiguration[]
   counters: RequestCounter[]
   requests: RequestEvent[]

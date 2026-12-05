@@ -254,7 +254,7 @@ describe("Offline HTML report", () => {
     },
   )
 
-  it("shows timeout, request-budget, pending-work, and dropped-log diagnostics", () => {
+  it("shows timeout, request-budget, pending-work, and dropped-capture diagnostics", () => {
     const { document } = openReport({
       ...report,
       timeout: { code: "EXECUTION_TIMEOUT", timeoutMs: 30 },
@@ -266,6 +266,7 @@ describe("Offline HTML report", () => {
         maxCalls: 3,
       },
       droppedLogs: 4,
+      droppedSpans: 2,
       execution: { status: "pending" },
     })
     expect(document.querySelector("#limits")?.textContent).toContain(
@@ -276,6 +277,9 @@ describe("Offline HTML report", () => {
     )
     expect(document.querySelector("#limits")?.textContent).toContain(
       "4 application logs were dropped",
+    )
+    expect(document.querySelector("#limits")?.textContent).toContain(
+      "2 execution spans were dropped",
     )
     expect(document.querySelector("#execution-data")?.textContent).toContain(
       "had not settled",

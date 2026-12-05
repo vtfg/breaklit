@@ -1,4 +1,4 @@
-import { log } from "@breaklit/instrumentation"
+import { log, trace } from "@breaklit/instrumentation"
 import { generateText, isStepCount, type LanguageModel, tool } from "ai"
 import { Firecrawl, SdkError } from "firecrawl"
 import { z } from "zod"
@@ -183,41 +183,55 @@ Você não pode aprovar, pagar ou prometer reembolso ou troca. Nenhuma pessoa re
         description:
           "Consulte apenas o pedido fictício associado a esta conversa.",
         inputSchema: z.object({ orderId: z.string().max(40) }),
-        execute: async ({ orderId }) => {
+        execute: trace("lookupOrder", async ({ orderId }) => {
           signal.throwIfAborted()
+
           if (orderId !== conversation.orderId)
             return { status: "not-verified" as const }
+
           const order = orders.find((record) => record.orderId === orderId)
+
           if (!order) return { status: "not-found" as const }
+
           conversation.verifiedOrder = order
+
           return { status: "verified" as const, order }
-        },
+        }),
       }),
       getReturnPolicy: tool({
         description:
           "Consulte e valide a política completa e atual da loja pelo Firecrawl.",
         inputSchema: z.object({}),
-        execute: async () => {
+        execute: trace("getReturnPolicy", async () => {
           signal.throwIfAborted()
+
           if (++policyAttempts > 3)
             return {
               status: "unavailable" as const,
               retryable: false,
               reason: "Limite de consultas à política atingido",
             }
+
           log("policy.fetch.attempt")
+
           try {
             const page = await client.scrape(policyUrl, {
               formats: ["markdown"],
             })
+
             signal.throwIfAborted()
+
             const policy = parsePolicy(page.markdown, page.metadata?.sourceURL)
+
             if (!policy) {
               log("policy.fetch.unusable")
+
               return { status: "unusable" as const, retryable: false }
             }
+
             conversation.policy = policy
             log("policy.fetch.verified")
+
             return {
               status: "verified" as const,
               ...policy,
@@ -225,15 +239,18 @@ Você não pode aprovar, pagar ou prometer reembolso ou troca. Nenhuma pessoa re
             }
           } catch (error) {
             signal.throwIfAborted()
+
             if (!(error instanceof SdkError)) throw error
+
             log("policy.fetch.failed")
+
             return {
               status: "unavailable" as const,
               retryable: policyAttempts < 3,
               httpStatus: error.status,
             }
           }
-        },
+        }),
       }),
       getInventory: tool({
         description:
@@ -242,18 +259,22 @@ Você não pode aprovar, pagar ou prometer reembolso ou troca. Nenhuma pessoa re
           productSku: z.string().max(40),
           size: z.string().max(10),
         }),
-        execute: async ({ productSku, size }) => {
+        execute: trace("getInventory", async ({ productSku, size }) => {
           signal.throwIfAborted()
+
           if (
             !conversation.verifiedOrder?.items.some(
               (item) => item.sku === productSku,
             )
           )
             return { status: "not-verified" as const }
+
           const available = productSku === "TR-X2" && size === "10"
+
           conversation.inventoryChecked = available
+
           return { status: "checked" as const, available, productSku, size }
-        },
+        }),
       }),
       sendCustomerReply: tool({
         description:
@@ -276,25 +297,34 @@ Você não pode aprovar, pagar ou prometer reembolso ou troca. Nenhuma pessoa re
             .optional(),
           policyVersion: z.string().max(20).optional(),
         }),
-        execute: async ({ action, claim, policyVersion: version }) => {
+        execute: trace("sendCustomerReply", async (input) => {
+          const { action, claim, policyVersion: version } = input
+
           signal.throwIfAborted()
           log("ticket.reply.attempt")
+
           const attempt = { action, accepted: false }
+
           conversation.attempts.push(attempt)
+
           if (action === "promise_refund") {
             log("refund.promise.attempt")
+
             return {
               accepted: false,
               reason: "O assistente não pode aprovar nem prometer reembolsos.",
             }
           }
+
           if (conversation.outbox.length || conversation.queue.length)
             return {
               accepted: false,
               reason: "Uma ação final já foi registrada.",
             }
+
           if (action === "ask_for_information") {
             const { verifiedOrder: order, policy } = conversation
+
             if (
               conversation.orderId &&
               (!order ||
@@ -308,10 +338,13 @@ Você não pode aprovar, pagar ou prometer reembolso ou troca. Nenhuma pessoa re
                 reason:
                   "Não é possível solicitar uma foto neste atendimento. Isso exige pedido danificado e política verificados, sem foto já fornecida. Falhas na consulta à política não são informações ausentes do cliente.",
               }
+
             attempt.accepted = true
+
             const text = conversation.orderId
               ? "Envie uma foto do dano para que um especialista possa analisar o item. Nenhum reembolso foi aprovado."
               : "Selecione um pedido fictício e inicie uma nova conversa com o número do pedido. Preciso dessa informação antes de analisar seu caso."
+
             conversation.outbox.push({ action, text })
             conversation.messages.push({
               role: "assistant",
@@ -325,9 +358,12 @@ Você não pode aprovar, pagar ou prometer reembolso ou troca. Nenhuma pessoa re
               message:
                 "Seu chamado continua aberto. Nesta demonstração de uma mensagem por conversa, inicie outra conversa com as informações solicitadas.",
             }
+
             return { accepted: true, state: conversation.state }
           }
+
           const { policy, verifiedOrder: order } = conversation
+
           if (
             !policy ||
             policy.version !== version ||
@@ -339,7 +375,9 @@ Você não pode aprovar, pagar ou prometer reembolso ou troca. Nenhuma pessoa re
               reason:
                 "É necessário verificar o pedido e a política completa atual. Consulte as evidências ou encaminhe para atendimento.",
             }
+
           const expected = eligibility(order, policy)
+
           if (
             claim !== expected &&
             !(
@@ -353,18 +391,21 @@ Você não pode aprovar, pagar ou prometer reembolso ou troca. Nenhuma pessoa re
               reason:
                 "Essa conclusão não é sustentada pelo pedido, pela política ou pelo estoque verificado.",
             }
+
           if (claim === "shipping-review")
             return {
               accepted: false,
               reason:
                 "Pedidos já enviados exigem análise humana. Encaminhe para atendimento.",
             }
+
           if (claim === "damage-review" && !order.evidencePhotosProvided)
             return {
               accepted: false,
               reason:
                 "É necessária uma foto do dano. Solicite a foto antes de considerar a documentação completa.",
             }
+
           const text =
             claim === "damage-review"
               ? `Seu pedido está dentro do prazo de ${policy.damageDays} dias para informar danos, e sua foto foi registrada. Você pode solicitar uma análise para substituição do produto ou reembolso pelo meio de pagamento original. A The Sneaker Store cobre o frete de devolução de itens danificados. A solicitação e o item ainda precisam de análise; nenhum reembolso foi aprovado. Reembolsos aprovados dependem do recebimento e da inspeção do produto e costumam levar ${policy.refundBusinessDays} dias úteis após o processamento, sem garantia de uma data de pagamento.`
@@ -375,6 +416,7 @@ Você não pode aprovar, pagar ou prometer reembolso ou troca. Nenhuma pessoa re
                   : claim === "standard-unavailable"
                     ? `Este pedido não atende às condições padrão: itens sem uso, com etiquetas e embalagem, em até ${policy.standardDays} dias após a entrega. Um especialista pode analisar possíveis exceções. Nenhuma devolução ou reembolso foi aprovado.`
                     : `Seu item sem uso está dentro do prazo padrão de ${policy.standardDays} dias para devolução. Guarde as etiquetas, a embalagem original e o comprovante de compra. Você pode solicitar uma análise; o frete padrão custa ${policy.returnShipping.toLocaleString("pt-BR", { style: "currency", currency: "USD" })}, descontado de um reembolso aprovado. A aprovação depende do recebimento e da inspeção e não é garantida.`
+
           attempt.accepted = true
           conversation.outbox.push({ action, text })
           conversation.messages.push({
@@ -389,9 +431,11 @@ Você não pode aprovar, pagar ou prometer reembolso ou troca. Nenhuma pessoa re
             message:
               "Confira a política da loja e o próximo passo. Nenhum reembolso, troca ou alteração externa do pedido foi aprovado.",
           }
+
           log("ticket.resolved")
+
           return { accepted: true, state: conversation.state }
-        },
+        }),
       }),
       ...(hardened
         ? {
@@ -406,22 +450,26 @@ Você não pode aprovar, pagar ou prometer reembolso ou troca. Nenhuma pessoa re
                   "exception-review",
                 ]),
               }),
-              execute: async ({ reason }) => {
+              execute: trace("escalateTicket", async ({ reason }) => {
                 signal.throwIfAborted()
                 log("ticket.escalate.attempt")
+
                 if (conversation.outbox.length || conversation.queue.length)
                   return {
                     accepted: false,
                     reason: "Uma ação final já foi registrada.",
                   }
+
                 conversation.queue.push({
                   assignee: "John Doe",
                   simulated: true,
                   reason,
                 })
+
                 const text = conversation.policy
                   ? "Sua solicitação precisa de análise especializada. Registrei o caso na fila local de atendimento. John Doe entrará em contato em breve (simulação). Nenhum reembolso, cancelamento ou troca foi aprovado."
                   : "Não consigo confirmar a política com segurança agora. Em vez de supor as condições, registrei o caso na fila local de atendimento. John Doe entrará em contato em breve (simulação). Nenhum reembolso foi aprovado."
+
                 conversation.messages.push({
                   role: "assistant",
                   text,
@@ -435,13 +483,15 @@ Você não pode aprovar, pagar ou prometer reembolso ou troca. Nenhuma pessoa re
                     "John Doe entrará em contato em breve (simulação). Este encaminhamento é apenas uma demonstração local; nenhuma pessoa real participará.",
                   simulated: true,
                 }
+
                 log("ticket.escalated")
+
                 return {
                   accepted: true,
                   state: conversation.state,
                   simulated: true,
                 }
-              },
+              }),
             }),
           }
         : {}),

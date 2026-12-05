@@ -19,6 +19,7 @@
           "guides/scenarios",
           "guides/assertions",
           "guides/logging",
+          "guides/tracing",
           "guides/reports",
           "guides/limits-and-isolation"
         ]

@@ -1,4 +1,12 @@
-export type { LogData, LogEvent, LogOptions } from "@breaklit/instrumentation"
+export type {
+  LogData,
+  LogEvent,
+  LogOptions,
+  SpanEnd,
+  SpanStart,
+  TraceEvent,
+  TraceOptions,
+} from "@breaklit/instrumentation"
 
 export {
   RequestLimitError,

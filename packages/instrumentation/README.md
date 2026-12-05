@@ -1,6 +1,7 @@
 # @breaklit/instrumentation
 
-Record application events during Breaklit runs. The package has no runtime
+Record application events and trace function execution during Breaklit runs.
+The package has no runtime
 package dependencies and requires Node.js 26.13.1 or newer.
 
 ```sh
@@ -84,3 +85,47 @@ not that an uninstrumented external effect was impossible.
 
 `RunLogs` is the runner-side context/collector used by `@breaklit/core`.
 Applications should use `log()` rather than managing recording contexts.
+
+## Execution tracing
+
+`trace(name, fn)` wraps any function while preserving its TypeScript signature,
+receiver, returned value, original promise, and thrown errors. Outside a run it
+calls the original function without recording anything.
+
+```ts
+import { log, trace } from "@breaklit/instrumentation"
+
+const publishPost = trace("publishPost", async (postId: string) => {
+  log("post.publish.attempt")
+
+  return { postId, published: true }
+})
+```
+
+Inside a run, `report.trace` records `span-start` and `span-end` events with
+`spanId`, optional `parentSpanId`, name, run ID, sequence, and timing. End events
+include `durationMs` and `outcome` (`returned` or `threw`). A pending call has only
+its start event when capture closes. Nested functions have parent spans.
+Application logs and intercepted HTTP attempts in the same async context carry
+the current `spanId`. SDK retries remain separate HTTP attempts inside one span.
+Unwrapped calls have no invented spans.
+
+Arguments, results, and error messages are never captured in trace events.
+Use `log()` with an explicit metadata allowlist for safe application details.
+Choose static names without secrets, since names are recorded. Invalid names
+throw when creating the wrapper, using the same name syntax as log events.
+
+Runner option `tracing: { maxSpans: 1_000 }` bounds recorded invocations. The
+default is 1,000 and the supported range is 1 to 10,000. Each retained span uses
+at most two events. Excess calls still execute, increment `droppedSpans`, and
+fail the report because capture is incomplete. Their logs and HTTP attempts
+have no span ID. This limit does not cancel application work.
+
+Await all work before returning from the workflow. Capture stops at workflow
+completion or timeout. Tracing follows native promises until settlement.
+Non-native thenables, generators, and streams end their span when the function
+returns, rather than when consumption finishes. Workers, remote tools, and
+detached work have the same context and lifecycle limits as logging.
+
+See the [execution tracing guide](https://github.com/vtfg/breaklit/blob/main/docs/guides/tracing.mdx)
+for SDK correlation and assertions.

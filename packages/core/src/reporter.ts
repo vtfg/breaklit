@@ -38,7 +38,7 @@ export class Reporter<T> {
     }
     for (const blocked of report.blockedRequests ?? []) {
       lines.push(
-        `Blocked: ${blocked.provider} ${blocked.method} ${blocked.origin} → ${blocked.reason}`,
+        `Blocked: ${blocked.provider} ${blocked.method} ${blocked.origin} → ${blocked.reason}${blocked.spanId ? ` [${blocked.spanId}]` : ""}`,
       )
     }
 
@@ -79,7 +79,39 @@ export class Reporter<T> {
     if (report.requests.length) lines.push("", "Request timeline:")
     for (const request of report.requests) {
       lines.push(
-        `  +${request.startedAtMs.toFixed(1)} ms ${request.provider}.${request.operation} #${request.number} ${request.outcome ?? request.scenario} → ${request.status ?? request.transport ?? request.error ?? "no response"} (${request.injected ? "injected" : "not injected"}, ${request.durationMs.toFixed(1)} ms)`,
+        `  +${request.startedAtMs.toFixed(1)} ms ${request.provider}.${request.operation} #${request.number} ${request.outcome ?? request.scenario} → ${request.status ?? request.transport ?? request.error ?? "no response"} (${request.injected ? "injected" : "not injected"}, ${request.durationMs.toFixed(1)} ms)${request.spanId ? ` [${request.spanId}]` : ""}`,
+      )
+    }
+
+    if (report.trace?.length) {
+      lines.push("", "Execution trace:")
+
+      const ends = new Map(
+        report.trace
+          .filter((event) => event.kind === "span-end")
+          .map((event) => [event.spanId, event]),
+      )
+
+      for (const event of report.trace) {
+        if (event.kind !== "span-start") continue
+
+        const end = ends.get(event.spanId)
+        const parent = event.parentSpanId
+          ? ` (parent ${event.parentSpanId})`
+          : ""
+        const outcome = end
+          ? `${end.outcome} (${end.durationMs.toFixed(1)} ms)`
+          : "pending"
+
+        lines.push(
+          `  +${event.startedAtMs.toFixed(1)} ms ${event.spanId} ${event.name}${parent} → ${outcome}`,
+        )
+      }
+    }
+
+    if (report.droppedSpans) {
+      lines.push(
+        `Spans dropped: ${report.droppedSpans}. Captured execution trace is incomplete.`,
       )
     }
 
@@ -91,7 +123,7 @@ export class Reporter<T> {
     )
     for (const log of report.logs) {
       lines.push(
-        `  +${log.startedAtMs.toFixed(1)} ms #${log.seq} ${log.name}${log.data ? ` ${JSON.stringify(log.data)}` : ""}${log.dataOmitted ? " (metadata omitted)" : ""}`,
+        `  +${log.startedAtMs.toFixed(1)} ms #${log.seq} ${log.name}${log.data ? ` ${JSON.stringify(log.data)}` : ""}${log.dataOmitted ? " (metadata omitted)" : ""}${log.spanId ? ` [${log.spanId}]` : ""}`,
       )
     }
     if (report.droppedLogs)

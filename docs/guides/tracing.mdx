@@ -1,0 +1,121 @@
+---
+title: "Execution tracing"
+description: "Distinguish function calls from SDK retries and connect requests to application events."
+---
+
+HTTP counts tell you how many attempts reached a provider. They do not tell you
+whether an agent called a tool again or an SDK retried inside one call.
+Use `trace(name, fn)` to record the function boundary explicitly. It works with
+ordinary functions and agent tools without depending on a framework.
+
+The `trace` export is unreleased. Use matching
+[local builds](/development#release-preparation) of the Breaklit packages until
+the next release.
+
+## Wrap a function
+
+```ts
+import { log, trace } from "@breaklit/instrumentation"
+import { Firecrawl } from "firecrawl"
+
+const client = new Firecrawl({ apiKey: "fc-breaklit-placeholder" })
+
+const scrapeWebsite = trace("scrapeWebsite", async (url: string) => {
+  const page = await client.scrape(url, { formats: ["markdown"] })
+
+  log("page.scraped")
+
+  return page
+})
+
+async function agent() {
+  return scrapeWebsite("https://example.com")
+}
+```
+
+Use the wrapped function as your tool's `execute` handler. Outside a Breaklit
+run it calls the original function without recording events. It preserves the
+function's parameter and return types, `this` receiver, returned values, original
+promise, and thrown errors. It does not add retries or catch errors for recovery.
+
+## Correlate SDK attempts
+
+The following test uses the function and agent above. All Firecrawl responses
+come from local scenarios, so the placeholder credential is sufficient.
+
+```ts
+import { breaklit, Reporter } from "@breaklit/core"
+import { firecrawl } from "@breaklit/providers"
+
+const report = await breaklit.run({
+  execute: () => agent(),
+  providers: [
+    firecrawl({
+      scrape: firecrawl.scrape.sequence(["bad-gateway", "success"]),
+    }),
+  ],
+  assertions: {
+    "returns the page": ({ execution }) =>
+      execution.status === "returned" && Boolean(execution.value.markdown),
+    "keeps SDK retries inside one call": ({ trace: events, requests }) => {
+      const calls = events?.filter((event) => event.kind === "span-start") ?? []
+      const call = calls[0]
+
+      return (
+        calls.length === 1 &&
+        call !== undefined &&
+        requests.length === 2 &&
+        requests.every((request) => request.spanId === call.spanId)
+      )
+    },
+  },
+})
+
+console.log(new Reporter(report).text())
+```
+
+Firecrawl 4.57.0 retries the injected 502 response. Both HTTP attempts carry
+the same `spanId`. Calling `scrapeWebsite` again creates a different span.
+An HTTP call made outside any traced function has no span ID.
+
+## Recorded events
+
+`report.trace` contains `span-start` and `span-end` events. Each records the run
+ID, span ID, function name, sequence, Unix timestamp, and elapsed `startedAtMs`.
+A nested traced function records its enclosing `parentSpanId`. End events add
+`durationMs` and an `outcome` of `returned` or `threw`. A function still pending
+when capture closes has no end event.
+
+Application logs, matching HTTP requests, and blocked protected requests include
+the current `spanId` when available. This association comes from Node's async
+context, rather than event timing. Concurrent calls have separate spans. The
+trace and application logs each have their own sequence numbers.
+
+Trace events never include arguments, results, or error messages. Choose static
+names without private data. Names follow the [application event syntax](/guides/logging#metadata-policy).
+Invalid names throw when the wrapper is created. For safe details, use explicit
+`log()` metadata with the runner's allowlist and redaction settings. Workflow
+returned values and errors still follow the [report data policy](/guides/reports#recorded-data).
+
+Terminal and JSON reports include traces. The current HTML viewer displays HTTP
+requests and application logs. Nested trace visualization is planned next.
+
+## Capture limits
+
+Set `tracing: { maxSpans: 1_000 }` in `breaklit.run()` to bound retained calls.
+The default is 1,000, with an integer range from 1 to 10,000. Each retained span
+uses at most two events. Calls beyond the limit still execute normally, but
+increment `report.droppedSpans` and fail the report because capture is incomplete.
+Their requests and logs have no span ID, even inside a retained parent span.
+The capture limit does not abort execution.
+
+Capture stops when the workflow settles or times out. Assertions receive
+separate snapshots. Calls made by assertions or late work do not change them.
+Await all workflow work before returning.
+
+Native promises keep their spans open until settlement. Non-native thenables,
+generators, and streams finish their span when the function returns. Tracing
+does not follow their later consumption. Worker threads, subprocesses, remote
+tools, and previously created async resources may require context propagation
+outside this API. Tracing records execution boundaries, without recording model
+reasoning or enforcing network isolation.

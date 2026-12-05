@@ -30,6 +30,7 @@ async function run<T>({
   requiredFaults,
   expectExecution,
   logging,
+  tracing,
 }: RunOptions<T>): Promise<RunReport<T>> {
   if (name !== undefined && (typeof name !== "string" || !name.trim())) {
     throw new TypeError("name must be a nonempty string.")
@@ -105,7 +106,7 @@ async function run<T>({
   })
 
   const startedAt = performance.now()
-  const logs = new RunLogs(logging, startedAt)
+  const logs = new RunLogs(logging, startedAt, tracing)
   const controller = new AbortController()
   const counters = new RequestCounters()
   const requests = new RequestEvents()
@@ -175,6 +176,7 @@ async function run<T>({
                 scenario: scenario.id,
                 startedAtMs: requestStartedAt - startedAt,
                 durationMs: 0,
+                ...(logs.spanId ? { spanId: logs.spanId } : {}),
               }
 
               requests.record(request, event)
@@ -268,6 +270,8 @@ async function run<T>({
         runId: logs.id,
         logs: logs.snapshot(),
         droppedLogs: logs.dropped,
+        trace: logs.traceSnapshot(),
+        droppedSpans: logs.droppedSpans,
         execution,
         scenarios,
         counters: counters.snapshot(),
@@ -307,6 +311,7 @@ async function run<T>({
                   method: request.method,
                   reason,
                   startedAtMs: performance.now() - startedAt,
+                  ...(logs.spanId ? { spanId: logs.spanId } : {}),
                 })
               }
             },
@@ -352,6 +357,8 @@ async function run<T>({
     runId: logs.id,
     logs: logs.snapshot(),
     droppedLogs: logs.dropped,
+    trace: logs.traceSnapshot(),
+    droppedSpans: logs.droppedSpans,
     scenarios,
     counters: counters.snapshot(),
     requests: requests.snapshot(),
@@ -367,6 +374,7 @@ async function run<T>({
       timeout ||
         limit ||
         metrics.droppedLogs ||
+        metrics.droppedSpans ||
         interceptionFailure ||
         metrics.blockedRequests.length,
     ) ||

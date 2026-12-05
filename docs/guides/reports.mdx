@@ -14,6 +14,12 @@ counters, a request timeline, assertion results, and fault coverage. They also
 include `runId`, application `logs`, and `droppedLogs`. Terminal output labels
 application logs separately from HTTP requests.
 
+Traced functions add `trace` events and `droppedSpans`. HTTP attempts and logs
+inside their async context carry a `spanId`. Terminal and JSON reports include
+these fields. See [execution tracing](/guides/tracing) for correlation and capture
+limits. The current HTML timeline displays HTTP requests and application logs,
+with nested trace visualization planned next.
+
 ## Local HTML viewer
 
 `Reporter.html()` creates a standalone offline viewer from the same sanitized
