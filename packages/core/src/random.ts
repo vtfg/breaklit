@@ -1,6 +1,6 @@
 import { createHash, randomInt } from "node:crypto"
 
-import { RequestLimitError } from "./limits"
+import { RequestLimitError } from "./errors"
 import type { Scenario } from "./types"
 
 export interface RandomOptions {

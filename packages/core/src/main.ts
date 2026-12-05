@@ -1,7 +1,10 @@
 export type { LogData, LogEvent, LogOptions } from "@breaklit/instrumentation"
 
-export { RequestLimitError, RunTimeoutError } from "./limits"
-export { UnmockedProviderRequest } from "./provider-error"
+export {
+  RequestLimitError,
+  RunTimeoutError,
+  UnmockedProviderRequest,
+} from "./errors"
 export {
   type RandomOptions,
   RandomScenario,

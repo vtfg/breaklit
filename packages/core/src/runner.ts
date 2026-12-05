@@ -4,9 +4,12 @@ import { breaklit as instrumentation, RunLogs } from "@breaklit/instrumentation"
 import { Assertions } from "./assertions"
 import { RequestCounters } from "./counters"
 import { Coverage } from "./coverage"
+import {
+  RequestLimitError,
+  RunTimeoutError,
+  UnmockedProviderRequest,
+} from "./errors"
 import { RequestEvents } from "./events"
-import { RequestLimitError, RunTimeoutError } from "./limits"
-import { UnmockedProviderRequest } from "./provider-error"
 import type {
   BlockedRequest,
   RequestEvent,

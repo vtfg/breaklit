@@ -5,7 +5,7 @@ import {
 } from "node:timers/promises"
 import { describe, expect, it, vi } from "vitest"
 
-import { RequestLimitError, RunTimeoutError } from "../src/limits"
+import { RequestLimitError, RunTimeoutError } from "../src/errors"
 import { RandomScenario } from "../src/random"
 import { breaklit } from "../src/runner"
 import { SequenceScenario } from "../src/sequence"

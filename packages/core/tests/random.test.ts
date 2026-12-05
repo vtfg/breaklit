@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { RequestLimitError } from "../src/limits"
+import { RequestLimitError } from "../src/errors"
 import { RandomScenario, SeededRandom } from "../src/random"
 import { breaklit } from "../src/runner"
 
