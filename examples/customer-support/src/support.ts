@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { readFile } from "node:fs/promises"
-import { breaklit } from "@breaklit/instrumentation"
+import { log } from "@breaklit/instrumentation"
 import type { LanguageModel } from "ai"
 import { Hono } from "hono"
 import { bodyLimit } from "hono/body-limit"
@@ -184,7 +184,7 @@ export function createApp({
       message:
         "Obrigado por confirmar. Conte com a gente se precisar de mais ajuda.",
     }
-    breaklit.log("chat.closed")
+    log("chat.closed")
     return json(conversationView(conversation))
   })
   app.post("/api/support/conversations/:id/messages", async (c) => {

@@ -8,18 +8,18 @@ pnpm add @breaklit/instrumentation
 ```
 
 ```ts
-import { breaklit } from "@breaklit/instrumentation"
+import { log } from "@breaklit/instrumentation"
 
 async function publishPost() {
-  breaklit.log("post.publish.attempt")
+  log("post.publish.attempt")
 }
 ```
 
-`breaklit.log(name, data?)` is synchronous and returns `undefined`. Outside a
+`log(name, data?)` is synchronous and returns `undefined`. Outside a
 Breaklit workflow it is a no-op and does not inspect metadata. Inside the
 workflow it records a named event using Node's `AsyncLocalStorage`, without
 requiring a context argument in application functions. The core runner also
-exposes `breaklit.log()` as a convenience.
+exposes the same function as `breaklit.log()`.
 
 Events contain `kind: "log"`, `runId`, `seq`, `name`, `timestamp` (Unix
 milliseconds), and `startedAtMs` (elapsed time since run setup). `seq` orders
@@ -83,4 +83,4 @@ permissions or network isolation. An absent event means it was not observed,
 not that an uninstrumented external effect was impossible.
 
 `RunLogs` is the runner-side context/collector used by `@breaklit/core`.
-Applications should use `breaklit.log()` rather than managing recording contexts.
+Applications should use `log()` rather than managing recording contexts.

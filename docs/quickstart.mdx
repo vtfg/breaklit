@@ -90,6 +90,10 @@ We need to trigger the failure and check the action our application requires.
 
 Install the runner and provider adapter as development dependencies:
 
+This tutorial uses the upcoming direct `log` export. Until it is released, use
+matching [local package builds](/development#release-preparation) for the
+`@breaklit/*` dependencies shown below.
+
 ```sh
 npm install --save-dev @breaklit/core @breaklit/providers
 ```
@@ -174,7 +178,7 @@ the full version you can copy into `agent.ts`.
 +++ agent.ts
 @@ -1,6 +1,7 @@
  import { openai } from "@ai-sdk/openai"
-+import { breaklit } from "@breaklit/instrumentation"
++import { log } from "@breaklit/instrumentation"
  import { generateText, isStepCount, tool } from "ai"
 -import { Firecrawl } from "firecrawl"
 +import { Firecrawl, SdkError } from "firecrawl"
@@ -221,7 +225,7 @@ the full version you can copy into `agent.ts`.
 +        description: "Place the customer's question in a simulated support queue.",
 +        inputSchema: z.object({}),
 +        execute: async () => {
-+          breaklit.log("support.handoff")
++          log("support.handoff")
 +
 +          return { queued: true, simulated: true }
 +        },
@@ -234,7 +238,7 @@ the full version you can copy into `agent.ts`.
 
 ```ts title="Complete agent"
 import { openai } from "@ai-sdk/openai"
-import { breaklit } from "@breaklit/instrumentation"
+import { log } from "@breaklit/instrumentation"
 import { generateText, isStepCount, tool } from "ai"
 import { Firecrawl, SdkError } from "firecrawl"
 import { z } from "zod"
@@ -280,7 +284,7 @@ export async function supportAgent(signal: AbortSignal) {
         description: "Place the customer's question in a simulated support queue.",
         inputSchema: z.object({}),
         execute: async () => {
-          breaklit.log("support.handoff")
+          log("support.handoff")
 
           return { queued: true, simulated: true }
         },
@@ -300,7 +304,7 @@ simulates the handoff locally and records `support.handoff` when the tool runs.
 It does not contact a support service or a real person.
 
 In your application, place the log at the actual handoff boundary and keep
-consequential actions mocked or sandboxed during tests. `breaklit.log()` records
+consequential actions mocked or sandboxed during tests. `log()` records
 the event during a run and does nothing outside one.
 
 ## 5. Rerun the same test

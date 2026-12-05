@@ -1,9 +1,9 @@
 ---
 title: "Application logs"
-description: "Record application events with breaklit.log() and check them in your assertions."
+description: "Record application events with log() and check them in your assertions."
 ---
 
-Use `breaklit.log()` to record meaningful actions inside your agent, such as
+Use `log()` to record meaningful actions inside your agent, such as
 attempting publication or handing off to a human. Install the instrumentation
 package in your application. It has no runtime package dependencies and requires
 Node.js 26.13.1 or newer.
@@ -13,24 +13,28 @@ npm install @breaklit/instrumentation
 ```
 
 ```ts
-import { breaklit } from "@breaklit/instrumentation"
+import { log } from "@breaklit/instrumentation"
 
 async function publishPost() {
-  breaklit.log("post.publish.attempt")
+  log("post.publish.attempt")
 }
 ```
 
-`breaklit.log(name, data?)` is synchronous and returns `undefined`. Outside a
+`log(name, data?)` is synchronous and returns `undefined`. Outside a
 Breaklit workflow it is a no-op and does not inspect metadata. Inside the
 workflow it records a named event using Node's `AsyncLocalStorage`, without
 requiring a context argument in application functions. The core runner also
-exposes `breaklit.log()` as a convenience.
+exposes the same function as `breaklit.log()`.
 
 Events contain `kind: "log"`, `runId`, `seq`, `name`, `timestamp` (Unix
 milliseconds), and `startedAtMs` (elapsed time since run setup). `seq` orders
 application logs within one run. HTTP requests have separate numbers. The order
 of events does not establish cause and effect between concurrent tasks. Run IDs
 and timestamps change between runs.
+
+The direct `log` export is unreleased. Until the next release, use matching
+workspace builds of the Breaklit packages. Published version 0.1.1 uses
+`breaklit.log()` from instrumentation.
 
 ## Metadata policy
 
@@ -87,7 +91,7 @@ session restriction. Logs observe instrumented code paths and do not enforce
 permissions or network isolation. An absent event means it was not observed,
 not that an uninstrumented external effect was impossible.
 
-`@breaklit/core` manages recording through `RunLogs`. Use `breaklit.log()` in
+`@breaklit/core` manages recording through `RunLogs`. Use `log()` in
 application code.
 
 ## Assert on application events

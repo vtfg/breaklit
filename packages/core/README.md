@@ -14,8 +14,8 @@ requests and application logs, assertions, coverage, scenario settings, and exec
 strings are rendered as text, with the same sanitized JSON data and a 10 MiB
 input limit. Generated HTML has no external assets or network calls.
 
-The runner exposes `breaklit.log(name, data?)`, also available from
-the production-safe `@breaklit/instrumentation` package. Assertions receive
+The runner exposes `breaklit.log(name, data?)`. Application code can import
+`log` directly from the lightweight `@breaklit/instrumentation` package. Assertions receive
 ordered `logs`, `runId`, and `droppedLogs`. Metadata is excluded by default and
 can be configured with `logging`. See the
 [instrumentation guide](https://github.com/vtfg/breaklit/blob/main/docs/guides/logging.mdx)

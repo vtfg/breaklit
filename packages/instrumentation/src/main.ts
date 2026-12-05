@@ -172,8 +172,6 @@ export class RunLogs {
   }
 }
 
-export const breaklit = {
-  log(name: string, data?: unknown): void {
-    context.getStore()?.record(name, data)
-  },
+export function log(name: string, data?: unknown): void {
+  context.getStore()?.record(name, data)
 }

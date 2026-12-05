@@ -1,5 +1,5 @@
 import { setImmediate as nextTurn } from "node:timers/promises"
-import { breaklit as instrumentation } from "@breaklit/instrumentation"
+import { log } from "@breaklit/instrumentation"
 import { describe, expect, it } from "vitest"
 
 import { breaklit, Reporter } from "../src/main"
@@ -9,7 +9,7 @@ describe("Run-scoped application logs", () => {
     const report = await breaklit.run({
       logging: { metadataKeys: ["count", "apiKey"] },
       execute: async () => {
-        instrumentation.log("product.verified", {
+        log("product.verified", {
           count: 2,
           apiKey: "private-key",
         })
@@ -42,9 +42,9 @@ describe("Run-scoped application logs", () => {
       ["first", "second"].map((name) =>
         breaklit.run({
           execute: async () => {
-            instrumentation.log(`${name}.started`)
+            log(`${name}.started`)
             await nextTurn()
-            instrumentation.log(`${name}.finished`)
+            log(`${name}.finished`)
           },
         }),
       ),
@@ -67,15 +67,15 @@ describe("Run-scoped application logs", () => {
   it("restores the parent context after a nested run", async () => {
     const outer = await breaklit.run({
       execute: async () => {
-        instrumentation.log("outer.started")
+        log("outer.started")
         const inner = await breaklit.run({
-          execute: async () => instrumentation.log("inner"),
+          execute: async () => log("inner"),
           assertions: {
             "assertion logging cannot leak to parent": () =>
-              instrumentation.log("assertion.generated"),
+              log("assertion.generated"),
           },
         })
-        instrumentation.log("outer.finished")
+        log("outer.finished")
         return inner
       },
     })
@@ -94,27 +94,26 @@ describe("Run-scoped application logs", () => {
     const error = new Error("Workflow rejected")
     const report = await breaklit.run({
       execute: async () => {
-        instrumentation.log("post.publish.attempt")
+        log("post.publish.attempt")
         throw error
       },
     })
 
     expect(report.execution).toEqual({ status: "threw", error })
     expect(report.logs[0]?.name).toBe("post.publish.attempt")
-    instrumentation.log("outside")
+    log("outside")
     expect(report.logs).toHaveLength(1)
   })
 
   it("keeps assertions from changing later checks or the report's logs", async () => {
     const report = await breaklit.run({
       logging: { metadataKeys: ["count"] },
-      execute: async () =>
-        instrumentation.log("product.verified", { count: 2 }),
+      execute: async () => log("product.verified", { count: 2 }),
       assertions: {
         modifies: ({ logs }) => {
           if (logs[0]?.data) logs[0].data.count = 100
           logs.length = 0
-          instrumentation.log("assertion.generated")
+          log("assertion.generated")
         },
         observes: ({ logs }) => logs.length === 1 && logs[0]?.data?.count === 2,
       },
@@ -129,8 +128,8 @@ describe("Run-scoped application logs", () => {
     let late: Promise<void> | undefined
     const report = await breaklit.run({
       execute: async () => {
-        instrumentation.log("started")
-        late = release.promise.then(() => instrumentation.log("late"))
+        log("started")
+        late = release.promise.then(() => log("late"))
       },
     })
     release.resolve()
@@ -145,9 +144,9 @@ describe("Run-scoped application logs", () => {
     const report = await breaklit.run({
       timeoutMs: 30,
       execute: async () => {
-        instrumentation.log("started")
+        log("started")
         await release.promise
-        instrumentation.log("late")
+        log("late")
         settled.resolve()
       },
     })
@@ -164,8 +163,8 @@ describe("Run-scoped application logs", () => {
     const report = await breaklit.run({
       logging: { maxEvents: 1 },
       execute: async () => {
-        instrumentation.log("product.verified")
-        instrumentation.log("post.publish.attempt")
+        log("product.verified")
+        log("post.publish.attempt")
       },
       assertions: {
         "no publication observed": ({ logs }) =>

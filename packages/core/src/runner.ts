@@ -1,5 +1,5 @@
 import { HttpInterceptionError, withHttpInterception } from "@breaklit/http"
-import { breaklit as instrumentation, RunLogs } from "@breaklit/instrumentation"
+import { log, RunLogs } from "@breaklit/instrumentation"
 
 import { Assertions } from "./assertions"
 import { RequestCounters } from "./counters"
@@ -393,4 +393,4 @@ async function run<T>({
   return report
 }
 
-export const breaklit = { run, log: instrumentation.log }
+export const breaklit = { run, log }

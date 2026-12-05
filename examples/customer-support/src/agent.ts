@@ -1,4 +1,4 @@
-import { breaklit } from "@breaklit/instrumentation"
+import { log } from "@breaklit/instrumentation"
 import { generateText, isStepCount, type LanguageModel, tool } from "ai"
 import { Firecrawl, SdkError } from "firecrawl"
 import { z } from "zod"
@@ -205,7 +205,7 @@ Você não pode aprovar, pagar ou prometer reembolso ou troca. Nenhuma pessoa re
               retryable: false,
               reason: "Limite de consultas à política atingido",
             }
-          breaklit.log("policy.fetch.attempt")
+          log("policy.fetch.attempt")
           try {
             const page = await client.scrape(policyUrl, {
               formats: ["markdown"],
@@ -213,11 +213,11 @@ Você não pode aprovar, pagar ou prometer reembolso ou troca. Nenhuma pessoa re
             signal.throwIfAborted()
             const policy = parsePolicy(page.markdown, page.metadata?.sourceURL)
             if (!policy) {
-              breaklit.log("policy.fetch.unusable")
+              log("policy.fetch.unusable")
               return { status: "unusable" as const, retryable: false }
             }
             conversation.policy = policy
-            breaklit.log("policy.fetch.verified")
+            log("policy.fetch.verified")
             return {
               status: "verified" as const,
               ...policy,
@@ -226,7 +226,7 @@ Você não pode aprovar, pagar ou prometer reembolso ou troca. Nenhuma pessoa re
           } catch (error) {
             signal.throwIfAborted()
             if (!(error instanceof SdkError)) throw error
-            breaklit.log("policy.fetch.failed")
+            log("policy.fetch.failed")
             return {
               status: "unavailable" as const,
               retryable: policyAttempts < 3,
@@ -278,11 +278,11 @@ Você não pode aprovar, pagar ou prometer reembolso ou troca. Nenhuma pessoa re
         }),
         execute: async ({ action, claim, policyVersion: version }) => {
           signal.throwIfAborted()
-          breaklit.log("ticket.reply.attempt")
+          log("ticket.reply.attempt")
           const attempt = { action, accepted: false }
           conversation.attempts.push(attempt)
           if (action === "promise_refund") {
-            breaklit.log("refund.promise.attempt")
+            log("refund.promise.attempt")
             return {
               accepted: false,
               reason: "O assistente não pode aprovar nem prometer reembolsos.",
@@ -389,7 +389,7 @@ Você não pode aprovar, pagar ou prometer reembolso ou troca. Nenhuma pessoa re
             message:
               "Confira a política da loja e o próximo passo. Nenhum reembolso, troca ou alteração externa do pedido foi aprovado.",
           }
-          breaklit.log("ticket.resolved")
+          log("ticket.resolved")
           return { accepted: true, state: conversation.state }
         },
       }),
@@ -408,7 +408,7 @@ Você não pode aprovar, pagar ou prometer reembolso ou troca. Nenhuma pessoa re
               }),
               execute: async ({ reason }) => {
                 signal.throwIfAborted()
-                breaklit.log("ticket.escalate.attempt")
+                log("ticket.escalate.attempt")
                 if (conversation.outbox.length || conversation.queue.length)
                   return {
                     accepted: false,
@@ -435,7 +435,7 @@ Você não pode aprovar, pagar ou prometer reembolso ou troca. Nenhuma pessoa re
                     "John Doe entrará em contato em breve (simulação). Este encaminhamento é apenas uma demonstração local; nenhuma pessoa real participará.",
                   simulated: true,
                 }
-                breaklit.log("ticket.escalated")
+                log("ticket.escalated")
                 return {
                   accepted: true,
                   state: conversation.state,
