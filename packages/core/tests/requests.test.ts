@@ -76,8 +76,8 @@ it("reports independent operation counts and response events without request dat
         method: "POST",
       },
       { provider: "first", operation: "read", number: 2, method: "GET" },
-    ].map((event) => ({
-      ...event,
+    ].map((request) => ({
+      ...request,
       scenario: "success-fixture",
       injected: true,
       status: 200,
@@ -88,11 +88,11 @@ it("reports independent operation counts and response events without request dat
 
   let previousStartedAtMs = 0
 
-  for (const event of report.requests) {
-    expect(event.startedAtMs).toBeGreaterThanOrEqual(previousStartedAtMs)
-    expect(event.durationMs).toBeGreaterThanOrEqual(0)
+  for (const request of report.requests) {
+    expect(request.startedAtMs).toBeGreaterThanOrEqual(previousStartedAtMs)
+    expect(request.durationMs).toBeGreaterThanOrEqual(0)
 
-    previousStartedAtMs = event.startedAtMs
+    previousStartedAtMs = request.startedAtMs
   }
 
   expect(JSON.stringify(report.requests)).not.toContain("private-")

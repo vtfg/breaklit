@@ -7,7 +7,7 @@ import { SequenceScenario } from "../src/sequence"
 import type { RunReport } from "../src/types"
 
 let report: RunReport<unknown>
-const windows: JSDOM[] = []
+const doms: JSDOM[] = []
 
 function openReport(value: RunReport<unknown> = report) {
   const errors: Error[] = []
@@ -17,7 +17,7 @@ function openReport(value: RunReport<unknown> = report) {
     runScripts: "dangerously",
     virtualConsole: console,
   })
-  windows.push(dom)
+  doms.push(dom)
   expect(errors).toEqual([])
   return dom.window
 }
@@ -87,7 +87,7 @@ beforeAll(async () => {
 })
 
 afterEach(() => {
-  for (const dom of windows.splice(0)) dom.window.close()
+  for (const dom of doms.splice(0)) dom.window.close()
 })
 
 describe("Offline HTML report", () => {

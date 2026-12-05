@@ -14,11 +14,15 @@ counters, a request timeline, assertion results, and fault coverage. They also
 include `runId`, application `logs`, and `droppedLogs`. Terminal output labels
 application logs separately from HTTP requests.
 
-Traced functions add `trace` events and `droppedSpans`. HTTP attempts and logs
+Traced functions add `traces` events and `droppedSpans`. HTTP attempts and logs
 inside their async context carry a `spanId`. Terminal and JSON reports include
 these fields. See [execution tracing](/guides/tracing) for correlation and capture
 limits. The current HTML timeline displays HTTP requests and application logs,
 with nested trace visualization planned next.
+
+The entry types exported by `@breaklit/core` are `RecordedRequest`, `Log`, and
+`Trace` for `requests`, `logs`, and `traces` respectively. Instrumentation also
+exports `Log` and `Trace`.
 
 ## Local HTML viewer
 

@@ -102,7 +102,7 @@ const publishPost = trace("publishPost", async (postId: string) => {
 })
 ```
 
-Inside a run, `report.trace` records `span-start` and `span-end` events with
+Inside a run, `report.traces` records `span-start` and `span-end` events with
 `spanId`, optional `parentSpanId`, name, run ID, sequence, and timing. End events
 include `durationMs` and `outcome` (`returned` or `threw`). A pending call has only
 its start event when capture closes. Nested functions have parent spans.
@@ -129,3 +129,5 @@ detached work have the same context and lifecycle limits as logging.
 
 See the [execution tracing guide](https://github.com/vtfg/breaklit/blob/main/docs/guides/tracing.mdx)
 for SDK correlation and assertions.
+
+The exported `Log` and `Trace` types describe the recorded entries.

@@ -9,10 +9,10 @@ import {
   RunTimeoutError,
   UnmockedProviderRequest,
 } from "./errors"
-import { RequestEvents } from "./events"
+import { RequestRecorder } from "./requests"
 import type {
   BlockedRequest,
-  RequestEvent,
+  RecordedRequest,
   RequestLimit,
   RunMetrics,
   RunOptions,
@@ -53,34 +53,34 @@ async function run<T>({
     throw new TypeError("timeoutMs must be a positive 32-bit integer.")
   }
 
-  const ids = new Set<string>()
-  const owners = new Set<string>()
+  const providerIds = new Set<string>()
+  const ownedOrigins = new Set<string>()
   const providerConfigurations = providers.map((provider) => {
-    if (!provider.id.trim() || ids.has(provider.id)) {
+    if (!provider.id.trim() || providerIds.has(provider.id)) {
       throw new TypeError("Provider IDs must be nonempty and unique.")
     }
-    ids.add(provider.id)
+    providerIds.add(provider.id)
     const protectedOrigins = [
       ...(provider.protectedOrigins ?? [provider.origin]),
     ]
     if (!protectedOrigins.length)
       throw new TypeError("A provider must declare protected origins.")
-    for (const value of protectedOrigins) {
-      const origin = new URL(value).origin
-      if (owners.has(origin))
+    for (const protectedOrigin of protectedOrigins) {
+      const origin = new URL(protectedOrigin).origin
+      if (ownedOrigins.has(origin))
         throw new TypeError(
           "Each protected origin must belong to one provider. Combine its operations in that provider.",
         )
-      owners.add(origin)
+      ownedOrigins.add(origin)
     }
-    const operations = new Set<string>()
+    const operationNames = new Set<string>()
     for (const operation of provider.operations) {
-      if (!operation.name.trim() || operations.has(operation.name)) {
+      if (!operation.name.trim() || operationNames.has(operation.name)) {
         throw new TypeError(
           "Operation IDs must be nonempty and unique within a provider.",
         )
       }
-      operations.add(operation.name)
+      operationNames.add(operation.name)
       if (
         !operation.path.startsWith("/") ||
         operation.path.startsWith("//") ||
@@ -106,10 +106,10 @@ async function run<T>({
   })
 
   const startedAt = performance.now()
-  const logs = new RunLogs(logging, startedAt, tracing)
+  const recording = new RunLogs(logging, startedAt, tracing)
   const controller = new AbortController()
   const counters = new RequestCounters()
-  const requests = new RequestEvents()
+  const requestRecorder = new RequestRecorder()
   const scenarios: ScenarioConfiguration[] = []
   const blockedRequests: BlockedRequest[] = []
   let interceptionFailure: HttpInterceptionError | undefined
@@ -165,10 +165,10 @@ async function run<T>({
             method,
             url: new URL(path, operationOrigin ?? origin).href,
             ...(query === undefined ? {} : { query }),
-            onResponse: requests.injected,
-            respond: (request: Request) => {
+            onResponse: requestRecorder.injected,
+            respond: (interceptedRequest: Request) => {
               const requestStartedAt = performance.now()
-              const event: RequestEvent = {
+              const request: RecordedRequest = {
                 provider,
                 operation,
                 number: counters.increment(provider, operation),
@@ -176,33 +176,34 @@ async function run<T>({
                 scenario: scenario.id,
                 startedAtMs: requestStartedAt - startedAt,
                 durationMs: 0,
-                ...(logs.spanId ? { spanId: logs.spanId } : {}),
+                ...(recording.spanId ? { spanId: recording.spanId } : {}),
               }
 
-              requests.record(request, event)
+              requestRecorder.record(interceptedRequest, request)
 
               try {
                 let selected = scenario
 
                 if ("seed" in selected) {
-                  event.seed = selected.seed
+                  request.seed = selected.seed
                 }
 
-                if (event.number > operationMaxCalls) {
-                  throw new RequestLimitError(event.number, operationMaxCalls)
+                if (request.number > operationMaxCalls) {
+                  throw new RequestLimitError(request.number, operationMaxCalls)
                 }
 
                 if ("step" in selected) {
-                  selected = selected.step(event.number)
-                  event.outcome = selected.id
+                  selected = selected.step(request.number)
+                  request.outcome = selected.id
                 }
 
-                if (catalog?.includes(selected.id)) event.fault = selected.id
+                if (catalog?.includes(selected.id)) request.fault = selected.id
 
                 const response = selected.response()
 
-                if (response.type === "error") event.transport = "network-error"
-                else event.status = response.status
+                if (response.type === "error")
+                  request.transport = "network-error"
+                else request.status = response.status
 
                 return response
               } catch (error) {
@@ -214,13 +215,13 @@ async function run<T>({
                     number: error.number,
                     maxCalls: error.maxCalls,
                   }
-                  event.error = error.code
+                  request.error = error.code
                   controller.abort(error)
                 }
 
                 throw error
               } finally {
-                event.durationMs = performance.now() - requestStartedAt
+                request.durationMs = performance.now() - requestStartedAt
               }
             },
           }
@@ -237,7 +238,7 @@ async function run<T>({
 
     const error = new RunTimeoutError(timeoutMs)
     timeout = { code: error.code, timeoutMs }
-    logs.close()
+    recording.close()
     controller.abort(error)
     resolveDeadline({ status: "pending" })
   }
@@ -256,27 +257,27 @@ async function run<T>({
     } catch (error) {
       execution = { status: "threw", error }
     } finally {
-      logs.close()
+      recording.close()
     }
 
     if (performance.now() - startedAt >= timeoutMs) expire()
 
-    const events = requests.snapshot()
+    const requests = requestRecorder.snapshot()
 
     await assertions.evaluate(
       {
         providers: providerConfigurations,
         blockedRequests: structuredClone(blockedRequests),
-        runId: logs.id,
-        logs: logs.snapshot(),
-        droppedLogs: logs.dropped,
-        trace: logs.traceSnapshot(),
-        droppedSpans: logs.droppedSpans,
+        runId: recording.id,
+        logs: recording.snapshot(),
+        droppedLogs: recording.dropped,
+        traces: recording.traceSnapshot(),
+        droppedSpans: recording.droppedSpans,
         execution,
         scenarios,
         counters: counters.snapshot(),
-        requests: events,
-        coverage: coverage.report(events, limit),
+        requests,
+        coverage: coverage.report(requests, limit),
         ...(limit ? { limit } : {}),
         ...(timeout ? { timeout } : {}),
       },
@@ -288,7 +289,7 @@ async function run<T>({
     return execution
   }
 
-  const work = logs.run(() =>
+  const work = recording.run(() =>
     (providers.length === 0
       ? executeWorkflow()
       : withHttpInterception(
@@ -311,7 +312,7 @@ async function run<T>({
                   method: request.method,
                   reason,
                   startedAtMs: performance.now() - startedAt,
-                  ...(logs.spanId ? { spanId: logs.spanId } : {}),
+                  ...(recording.spanId ? { spanId: recording.spanId } : {}),
                 })
               }
             },
@@ -354,14 +355,14 @@ async function run<T>({
   const metrics = {
     providers: providerConfigurations,
     blockedRequests: structuredClone(blockedRequests),
-    runId: logs.id,
-    logs: logs.snapshot(),
-    droppedLogs: logs.dropped,
-    trace: logs.traceSnapshot(),
-    droppedSpans: logs.droppedSpans,
+    runId: recording.id,
+    logs: recording.snapshot(),
+    droppedLogs: recording.dropped,
+    traces: recording.traceSnapshot(),
+    droppedSpans: recording.droppedSpans,
     scenarios,
     counters: counters.snapshot(),
-    requests: requests.snapshot(),
+    requests: requestRecorder.snapshot(),
     durationMs: performance.now() - startedAt,
     ...(limit ? { limit } : {}),
     ...(timeout ? { timeout } : {}),
@@ -381,7 +382,7 @@ async function run<T>({
     outcome.status !== (expectExecution ?? "returned") ||
     results.some((result) => result.status !== "passed") ||
     observedCoverage.requirements.some(
-      (target) => target.status !== "exercised",
+      (requirement) => requirement.status !== "exercised",
     )
 
   const report: RunReport<T> = {

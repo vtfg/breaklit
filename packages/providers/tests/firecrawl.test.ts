@@ -21,9 +21,9 @@ describe("Firecrawl scenarios", () => {
       const sequence = firecrawl.scrape.sequence([id])
       const random = firecrawl.scrape.random({ seed: 42, errors: [id] })
 
-      for (const selected of [direct, sequence.step(1), random.step(1)]) {
-        expect(selected.id).toBe(id)
-        expect(selected.response().type).toBe(
+      for (const scenario of [direct, sequence.step(1), random.step(1)]) {
+        expect(scenario.id).toBe(id)
+        expect(scenario.response().type).toBe(
           id === "network-error" ? "error" : "default",
         )
       }
@@ -224,11 +224,8 @@ describe("Firecrawl SDK integration", () => {
         "recovers the page": ({ execution }) =>
           execution.status === "returned" &&
           execution.value.markdown === "# Local fixture",
-        "observes two calls and four HTTP attempts": ({
-          trace: events,
-          counters,
-        }) =>
-          events?.filter((event) => event.kind === "span-start").length === 2 &&
+        "observes two calls and four HTTP attempts": ({ traces, counters }) =>
+          traces?.filter((trace) => trace.kind === "span-start").length === 2 &&
           counters[0]?.count === 4,
       },
     })

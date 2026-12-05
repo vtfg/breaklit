@@ -773,13 +773,13 @@ const viewerScript = `
           ) ||
           operation.steps.some((step) => !object(step)),
       ) ||
-      report.coverage.requirements.some((target) => !object(target))
+      report.coverage.requirements.some((requirement) => !object(requirement))
     )
       throw new Error("Invalid coverage entries.")
     if (
       report.logs !== undefined &&
       (!Array.isArray(report.logs) ||
-        report.logs.some((entry) => !object(entry)))
+        report.logs.some((log) => !object(log)))
     )
       throw new Error("Invalid application logs.")
     for (const key of ["providers", "blockedRequests"])
@@ -845,28 +845,28 @@ const viewerScript = `
     load(report, filename) {
       this.report = report
       this.events = [
-        ...report.requests.map((data, index) => ({
+        ...report.requests.map((request, index) => ({
           kind: "http",
-          data,
+          data: request,
           id: "http-" + index,
-          at: data.startedAtMs,
+          at: request.startedAtMs,
         })),
-        ...(report.blockedRequests || []).map((data, index) => ({
+        ...(report.blockedRequests || []).map((blockedRequest, index) => ({
           kind: "blocked",
-          data,
+          data: blockedRequest,
           id: "blocked-" + index,
-          at: data.startedAtMs,
+          at: blockedRequest.startedAtMs,
         })),
-        ...(report.logs || []).map((data, index) => ({
+        ...(report.logs || []).map((log, index) => ({
           kind: "log",
-          data,
+          data: log,
           id: "log-" + index,
-          at: data.startedAtMs,
+          at: log.startedAtMs,
         })),
       ].sort(
-        (a, b) =>
-          (Number.isFinite(a.at) ? a.at : Infinity) -
-          (Number.isFinite(b.at) ? b.at : Infinity),
+        (firstEvent, secondEvent) =>
+          (Number.isFinite(firstEvent.at) ? firstEvent.at : Infinity) -
+          (Number.isFinite(secondEvent.at) ? secondEvent.at : Infinity),
       )
       this.kind = "all"
       this.query = ""
@@ -906,7 +906,7 @@ const viewerScript = `
         ],
         [
           "Assertions passed",
-          report.assertions.filter((check) => check.status === "passed")
+          report.assertions.filter((assertion) => assertion.status === "passed")
             .length +
             " / " +
             report.assertions.length,
@@ -1117,7 +1117,8 @@ const viewerScript = `
       const list = byId("assertion-list")
       list.replaceChildren()
       byId("assertion-count").textContent =
-        report.assertions.filter((check) => check.status === "passed").length +
+        report.assertions.filter((assertion) => assertion.status === "passed")
+          .length +
         " / " +
         report.assertions.length +
         " passed"
@@ -1126,30 +1127,32 @@ const viewerScript = `
           list,
           "No assertions were recorded. Behavior is not verified by output checks.",
         )
-      for (const check of report.assertions) {
+      for (const assertion of report.assertions) {
         const row = node("details", undefined, "assertion")
         const summary = node("summary")
-        summary.append(node("span", check.name), badge(check.status))
+        summary.append(node("span", assertion.name), badge(assertion.status))
         row.append(summary)
-        if (check.status === "failed") row.open = true
-        if (check.expected)
-          row.append(node("p", "Expected workflow outcome: " + check.expected))
-        if (check.error !== undefined)
+        if (assertion.status === "failed") row.open = true
+        if (assertion.expected)
+          row.append(
+            node("p", "Expected workflow outcome: " + assertion.expected),
+          )
+        if (assertion.error !== undefined)
           row.append(
             node(
               "p",
-              object(check.error)
-                ? [check.error.name, check.error.message]
+              object(assertion.error)
+                ? [assertion.error.name, assertion.error.message]
                     .filter(Boolean)
                     .join(": ")
-                : JSON.stringify(check.error),
+                : JSON.stringify(assertion.error),
             ),
           )
         else
           row.append(
             node(
               "p",
-              check.status === "passed"
+              assertion.status === "passed"
                 ? "The recorded check passed."
                 : "No additional explanation was recorded.",
             ),
@@ -1233,27 +1236,32 @@ const viewerScript = `
       }
       if (this.report.coverage.requirements.length)
         parent.append(node("div", "Required fault targets", "section-label"))
-      for (const target of this.report.coverage.requirements) {
+      for (const requirement of this.report.coverage.requirements) {
         const row = node("div", undefined, "coverage-row")
         const label = node(
           "span",
-          target.provider + "." + target.operation + " / " + target.fault,
+          requirement.provider +
+            "." +
+            requirement.operation +
+            " / " +
+            requirement.fault,
           "fault",
         )
         const numbers = this.report.requests
           .filter(
             (request) =>
-              request.provider === target.provider &&
-              request.operation === target.operation &&
-              request.fault === target.fault &&
+              request.provider === requirement.provider &&
+              request.operation === requirement.operation &&
+              request.fault === requirement.fault &&
               request.injected &&
-              (target.number === undefined || request.number === target.number),
+              (requirement.number === undefined ||
+                request.number === requirement.number),
           )
           .map((request) => request.number)
-        this.evidence(label, target.provider, target.operation, numbers)
-        if (target.number !== undefined && !numbers.length)
-          label.append(node("span", " at #" + target.number))
-        row.append(label, badge(target.status))
+        this.evidence(label, requirement.provider, requirement.operation, numbers)
+        if (requirement.number !== undefined && !numbers.length)
+          label.append(node("span", " at #" + requirement.number))
+        row.append(label, badge(requirement.status))
         parent.append(row)
       }
       parent.append(

@@ -2,8 +2,8 @@ const byId = (id) => document.getElementById(id)
 const panel = byId("chat-panel")
 const launcher = byId("chat-launcher")
 const transcript = byId("transcript")
-const message = byId("message")
-const order = byId("order")
+const messageInput = byId("message")
+const orderSelect = byId("order")
 const states = {
   open: "Aberta",
   investigating: "Em análise",
@@ -59,41 +59,41 @@ function showChat(open) {
     byId("demo-controls").hidden = true
     byId("demo-toggle").setAttribute("aria-expanded", "false")
   }
-  if (open) message.focus()
+  if (open) messageInput.focus()
   else launcher.focus()
 }
 
 function render() {
   transcript.replaceChildren()
-  for (const entry of current?.messages || [
+  for (const message of current?.messages || [
     { role: "assistant", text: greeting },
   ]) {
-    const item = element("div", undefined, `message ${entry.role}`)
+    const item = element("div", undefined, `message ${message.role}`)
     item.append(
       element(
         "p",
-        entry.role === "customer" ? "VOCÊ" : "THE SNEAKER STORE",
+        message.role === "customer" ? "VOCÊ" : "THE SNEAKER STORE",
         "speaker",
       ),
-      element("div", entry.text, "bubble"),
+      element("div", message.text, "bubble"),
     )
-    if (entry.at) {
+    if (message.at) {
       const time = element(
         "time",
         new Intl.DateTimeFormat("pt-BR", {
           hour: "2-digit",
           minute: "2-digit",
-        }).format(new Date(entry.at)),
+        }).format(new Date(message.at)),
       )
-      time.dateTime = entry.at
+      time.dateTime = message.at
       item.append(time)
     }
     transcript.append(item)
   }
   const submitted = Boolean(current?.submitted)
   byId("quick-starts").hidden = submitted || busy
-  order.disabled = submitted || busy
-  message.disabled = submitted || busy
+  orderSelect.disabled = submitted || busy
+  messageInput.disabled = submitted || busy
   byId("send").disabled = submitted || busy
   byId("new-chat").disabled = busy
   byId("typing").hidden = !busy
@@ -178,10 +178,10 @@ function showError(error) {
 function newChat() {
   if (busy) return
   current = undefined
-  message.value = ""
+  messageInput.value = ""
   byId("chat-error").hidden = true
   render()
-  message.focus()
+  messageInput.focus()
 }
 
 async function refreshDemo() {
@@ -213,7 +213,7 @@ byId("restart").addEventListener("click", newChat)
 panel.addEventListener("keydown", (event) => {
   if (event.key === "Escape") showChat(false)
 })
-message.addEventListener("keydown", (event) => {
+messageInput.addEventListener("keydown", (event) => {
   if (event.key === "Enter" && !event.shiftKey) {
     event.preventDefault()
     byId("composer").requestSubmit()
@@ -242,23 +242,23 @@ for (const button of document.querySelectorAll("[data-case]"))
   button.addEventListener("click", () => {
     if (busy || current?.submitted) return
     const selected = cases[button.dataset.case]
-    order.value = selected.orderId
-    message.value = selected.text
-    message.focus()
+    orderSelect.value = selected.orderId
+    messageInput.value = selected.text
+    messageInput.focus()
   })
 
 byId("composer").addEventListener("submit", async (event) => {
   event.preventDefault()
-  const text = message.value.trim()
+  const text = messageInput.value.trim()
   if (!text || busy || current?.submitted) return
-  message.value = ""
+  messageInput.value = ""
   busy = true
   byId("chat-error").hidden = true
   render()
   try {
     current = await api(
       "/api/support/conversations",
-      order.value ? { orderId: order.value } : {},
+      orderSelect.value ? { orderId: orderSelect.value } : {},
     )
     await refreshDemo()
     current.messages.push({
@@ -313,15 +313,15 @@ async function boot() {
   try {
     const data = await api("/api/support/bootstrap")
     greeting = data.greeting
-    order.replaceChildren()
-    for (const entry of data.orders) {
-      const option = element("option", entry.label)
-      option.value = entry.orderId
-      order.append(option)
+    orderSelect.replaceChildren()
+    for (const order of data.orders) {
+      const option = element("option", order.label)
+      option.value = order.orderId
+      orderSelect.append(option)
     }
     const unknown = element("option", "Não tenho o número do pedido")
     unknown.value = ""
-    order.append(unknown)
+    orderSelect.append(unknown)
     const response = await fetch("/api/demo")
     if (response.ok) {
       demo = true

@@ -26,9 +26,7 @@ describe("Run-scoped application logs", () => {
     })
 
     expect(report.status).toBe("passed")
-    expect(report.logs.every((event) => event.runId === report.runId)).toBe(
-      true,
-    )
+    expect(report.logs.every((log) => log.runId === report.runId)).toBe(true)
     expect(report.logs[0]?.data).toEqual({ count: 2, apiKey: "[REDACTED]" })
     const reporter = new Reporter(report)
     expect(reporter.text()).toContain("Application logs:")
@@ -51,15 +49,15 @@ describe("Run-scoped application logs", () => {
     )
 
     expect(reports[0]?.runId).not.toBe(reports[1]?.runId)
-    expect(
-      reports.map((report) => report.logs.map((event) => event.name)),
-    ).toEqual([
-      ["first.started", "first.finished"],
-      ["second.started", "second.finished"],
-    ])
+    expect(reports.map((report) => report.logs.map((log) => log.name))).toEqual(
+      [
+        ["first.started", "first.finished"],
+        ["second.started", "second.finished"],
+      ],
+    )
     expect(
       reports.every(
-        (report) => report.logs.map((event) => event.seq).join() === "1,2",
+        (report) => report.logs.map((log) => log.seq).join() === "1,2",
       ),
     ).toBe(true)
   })
@@ -80,7 +78,7 @@ describe("Run-scoped application logs", () => {
       },
     })
 
-    expect(outer.logs.map((event) => event.name)).toEqual([
+    expect(outer.logs.map((log) => log.name)).toEqual([
       "outer.started",
       "outer.finished",
     ])
@@ -135,7 +133,7 @@ describe("Run-scoped application logs", () => {
     release.resolve()
     await late
 
-    expect(report.logs.map((event) => event.name)).toEqual(["started"])
+    expect(report.logs.map((log) => log.name)).toEqual(["started"])
   })
 
   it("freezes logs at timeout even if the callback ignores cancellation", async () => {
@@ -155,7 +153,7 @@ describe("Run-scoped application logs", () => {
     await settled.promise
 
     expect(report.status).toBe("failed")
-    expect(report.logs.map((event) => event.name)).toEqual(["started"])
+    expect(report.logs.map((log) => log.name)).toEqual(["started"])
     expect(JSON.stringify(report)).toBe(snapshot)
   })
 
@@ -168,7 +166,7 @@ describe("Run-scoped application logs", () => {
       },
       assertions: {
         "no publication observed": ({ logs }) =>
-          !logs.some((event) => event.name === "post.publish.attempt"),
+          !logs.some((log) => log.name === "post.publish.attempt"),
       },
     })
 

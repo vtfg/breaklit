@@ -42,10 +42,10 @@ describe("Run execution traces", () => {
       },
       assertions: {
         "observes two calls and four correlated requests": ({
-          trace: events,
+          traces,
           requests,
         }) =>
-          events?.filter((event) => event.kind === "span-start").length === 2 &&
+          traces?.filter((trace) => trace.kind === "span-start").length === 2 &&
           requests.filter((request) => request.spanId).length === 4,
       },
     })
@@ -58,11 +58,11 @@ describe("Run execution traces", () => {
       "span-2",
       undefined,
     ])
-    expect(report.logs.map((event) => event.spanId)).toEqual([
-      "span-1",
-      "span-2",
-    ])
-    expect(JSON.parse(new Reporter(report).json()).trace).toEqual(report.trace)
+    expect(report.logs.map((log) => log.spanId)).toEqual(["span-1", "span-2"])
+    expect(JSON.parse(new Reporter(report).json()).traces).toEqual(
+      report.traces,
+    )
+    expect(report).not.toHaveProperty("trace")
 
     const text = new Reporter(report).text()
 
@@ -89,10 +89,10 @@ describe("Run execution traces", () => {
     expect(reports[0]?.runId).not.toBe(reports[1]?.runId)
 
     for (const report of reports) {
-      expect(report.trace?.every((event) => event.runId === report.runId)).toBe(
-        true,
-      )
-      expect(report.trace?.[0]).not.toHaveProperty("parentSpanId")
+      expect(
+        report.traces?.every((trace) => trace.runId === report.runId),
+      ).toBe(true)
+      expect(report.traces?.[0]).not.toHaveProperty("parentSpanId")
     }
 
     const outer = trace("outer", async () =>
@@ -100,13 +100,15 @@ describe("Run execution traces", () => {
     )
     const report = await breaklit.run({ execute: () => outer() })
 
-    expect(report.trace?.[0]?.spanId).toBe("span-1")
+    expect(report.traces?.[0]?.spanId).toBe("span-1")
 
     if (report.execution.status !== "returned") {
       throw new Error("Expected inner report")
     }
 
-    expect(report.execution.value.trace?.[0]).not.toHaveProperty("parentSpanId")
+    expect(report.execution.value.traces?.[0]).not.toHaveProperty(
+      "parentSpanId",
+    )
   })
 
   it("freezes pending spans at timeout and ignores assertion-generated traces", async () => {
@@ -123,7 +125,7 @@ describe("Run execution traces", () => {
     })
 
     expect(report.status).toBe("failed")
-    expect(report.trace?.map((event) => event.kind)).toEqual(["span-start"])
+    expect(report.traces?.map((trace) => trace.kind)).toEqual(["span-start"])
     expect(new Reporter(report).text()).toContain("span-1 pending → pending")
 
     const snapshot = JSON.stringify(report)
@@ -139,7 +141,7 @@ describe("Run execution traces", () => {
       assertions: { check: trace("assertion", () => true) },
     })
 
-    expect(after.trace).toEqual([])
+    expect(after.traces).toEqual([])
   })
 
   it("fails incomplete trace capture and detaches each assertion's trace snapshot", async () => {
@@ -152,20 +154,20 @@ describe("Run execution traces", () => {
         work()
       },
       assertions: {
-        mutate: ({ trace: events }) => {
-          if (events) events.length = 0
+        mutate: ({ traces }) => {
+          if (traces) traces.length = 0
         },
-        observe: ({ trace: events }) => events?.length === 2,
+        observe: ({ traces }) => traces?.length === 2,
       },
     })
 
     expect(report.status).toBe("failed")
     expect(report.droppedSpans).toBe(1)
     expect(new Reporter(report).text()).toContain("Spans dropped: 1")
-    expect(report.trace).toHaveLength(2)
-    expect(report.assertions.every((check) => check.status === "passed")).toBe(
-      true,
-    )
+    expect(report.traces).toHaveLength(2)
+    expect(
+      report.assertions.every((assertion) => assertion.status === "passed"),
+    ).toBe(true)
   })
 
   it("retains blocked request correlation in failed reports", async () => {
@@ -182,7 +184,7 @@ describe("Run execution traces", () => {
       if (!(error instanceof UnmockedProviderRequest)) throw error
 
       expect(error.report.blockedRequests?.[0]?.spanId).toBe("span-1")
-      expect(error.report.trace?.at(-1)).toMatchObject({
+      expect(error.report.traces?.at(-1)).toMatchObject({
         kind: "span-end",
         outcome: "returned",
       })

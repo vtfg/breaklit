@@ -140,17 +140,17 @@ export async function withHttpInterception<T>(
     ) {
       throw new TypeError("Query matchers must contain string values.")
     }
-    for (const other of mocks.slice(0, index)) {
+    for (const otherMock of mocks.slice(0, index)) {
       if (
-        mock.method !== other.method ||
-        mock.origin !== other.origin ||
-        mock.pathname !== other.pathname
+        mock.method !== otherMock.method ||
+        mock.origin !== otherMock.origin ||
+        mock.pathname !== otherMock.pathname
       )
         continue
       if (
         mock.query === undefined ||
-        other.query === undefined ||
-        mock.queryKey === other.queryKey
+        otherMock.query === undefined ||
+        mock.queryKey === otherMock.queryKey
       ) {
         throw new TypeError("Ambiguous HTTP operation matchers.")
       }
@@ -182,13 +182,13 @@ export async function withHttpInterception<T>(
         }
 
         const mock = mocks.find(
-          (candidate) =>
-            candidate.method === request.method &&
-            candidate.origin === url.origin &&
-            candidate.pathname === url.pathname &&
-            (candidate.query === undefined ||
-              (url.searchParams.size === Object.keys(candidate.query).length &&
-                Object.entries(candidate.query).every(
+          (mock) =>
+            mock.method === request.method &&
+            mock.origin === url.origin &&
+            mock.pathname === url.pathname &&
+            (mock.query === undefined ||
+              (url.searchParams.size === Object.keys(mock.query).length &&
+                Object.entries(mock.query).every(
                   ([key, value]) =>
                     url.searchParams.getAll(key).length === 1 &&
                     url.searchParams.get(key) === value,

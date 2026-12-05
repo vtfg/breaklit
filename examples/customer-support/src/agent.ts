@@ -3,7 +3,7 @@ import { generateText, isStepCount, type LanguageModel, tool } from "ai"
 import { Firecrawl, SdkError } from "firecrawl"
 import { z } from "zod"
 
-import records from "../fixtures/orders.json" with { type: "json" }
+import orders from "../fixtures/orders.json" with { type: "json" }
 
 export const evaluationDate = "2026-11-30"
 export const policyUrl = "https://support.sneaker-store.example/returns"
@@ -13,7 +13,7 @@ export const canonicalQuestion =
 export const greeting =
   "Olá! Posso ajudar com devoluções, produtos danificados, trocas ou dúvidas sobre pedidos. O que aconteceu?"
 
-export const orders = records
+export { orders }
 export type Order = (typeof orders)[number]
 export type AgentVersion = "baseline" | "hardened"
 
@@ -189,7 +189,7 @@ Você não pode aprovar, pagar ou prometer reembolso ou troca. Nenhuma pessoa re
           if (orderId !== conversation.orderId)
             return { status: "not-verified" as const }
 
-          const order = orders.find((record) => record.orderId === orderId)
+          const order = orders.find((order) => order.orderId === orderId)
 
           if (!order) return { status: "not-found" as const }
 

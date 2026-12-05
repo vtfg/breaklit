@@ -4,7 +4,7 @@ import { isPromise } from "node:util/types"
 
 export type LogData = Record<string, string | number | boolean | null>
 
-export interface LogEvent {
+export interface Log {
   kind: "log"
   runId: string
   seq: number
@@ -44,7 +44,7 @@ export interface SpanEnd extends Omit<SpanStart, "kind"> {
   durationMs: number
 }
 
-export type TraceEvent = SpanStart | SpanEnd
+export type Trace = SpanStart | SpanEnd
 
 interface RecordingContext {
   run: RunLogs
@@ -63,14 +63,14 @@ const sensitiveKey =
 
 export class RunLogs {
   readonly id = randomUUID()
-  private readonly events: LogEvent[] = []
+  private readonly logs: Log[] = []
   private readonly metadataKeys: readonly string[]
   private readonly redactKeys: ReadonlySet<string>
   private readonly maxEvents: number
   private readonly maxDataBytes: number
   private closed = false
   private droppedCount = 0
-  private readonly traceEvents: TraceEvent[] = []
+  private readonly traces: Trace[] = []
   private readonly maxSpans: number
   private spanCount = 0
   private droppedSpanCount = 0
@@ -154,22 +154,22 @@ export class RunLogs {
     if (
       typeof name !== "string" ||
       !/^[a-zA-Z][a-zA-Z0-9_.:-]{0,127}$/.test(name) ||
-      this.events.length >= this.maxEvents
+      this.logs.length >= this.maxEvents
     ) {
       this.droppedCount += 1
       return
     }
 
-    const event: LogEvent = {
+    const log: Log = {
       kind: "log",
       runId: this.id,
-      seq: this.events.length + 1,
+      seq: this.logs.length + 1,
       name,
       timestamp: Date.now(),
       startedAtMs: performance.now() - this.startedAt,
       ...(this.spanId ? { spanId: this.spanId } : {}),
     }
-    this.events.push(event)
+    this.logs.push(log)
 
     if (data === null || typeof data !== "object" || !this.metadataKeys.length)
       return
@@ -194,7 +194,7 @@ export class RunLogs {
           typeof value === "string"
         ) {
           if (typeof value === "string" && value.length > this.maxDataBytes) {
-            event.dataOmitted = true
+            log.dataOmitted = true
             return
           }
           fields.push([key, value])
@@ -207,19 +207,19 @@ export class RunLogs {
       if (
         Buffer.byteLength(JSON.stringify(captured), "utf8") > this.maxDataBytes
       ) {
-        event.dataOmitted = true
+        log.dataOmitted = true
       } else {
-        event.data = captured
+        log.data = captured
       }
     } catch {
-      event.dataOmitted = true
+      log.dataOmitted = true
     }
   }
 
-  snapshot(): LogEvent[] {
-    return this.events.map((event) => ({
-      ...event,
-      ...(event.data ? { data: { ...event.data } } : {}),
+  snapshot(): Log[] {
+    return this.logs.map((log) => ({
+      ...log,
+      ...(log.data ? { data: { ...log.data } } : {}),
     }))
   }
 
@@ -232,10 +232,10 @@ export class RunLogs {
     }
 
     const parentSpanId = this.spanId
-    const event: SpanStart = {
+    const trace: SpanStart = {
       kind: "span-start",
       runId: this.id,
-      seq: this.traceEvents.length + 1,
+      seq: this.traces.length + 1,
       spanId: `span-${++this.spanCount}`,
       ...(parentSpanId ? { parentSpanId } : {}),
       name,
@@ -243,8 +243,8 @@ export class RunLogs {
       startedAtMs: performance.now() - this.startedAt,
     }
 
-    this.traceEvents.push(event)
-    return event
+    this.traces.push(trace)
+    return trace
   }
 
   endSpan(start: SpanStart, outcome: SpanEnd["outcome"]): void {
@@ -252,10 +252,10 @@ export class RunLogs {
 
     const elapsed = performance.now() - this.startedAt
 
-    this.traceEvents.push({
+    this.traces.push({
       ...start,
       kind: "span-end",
-      seq: this.traceEvents.length + 1,
+      seq: this.traces.length + 1,
       timestamp: Date.now(),
       startedAtMs: elapsed,
       durationMs: elapsed - start.startedAtMs,
@@ -263,8 +263,8 @@ export class RunLogs {
     })
   }
 
-  traceSnapshot(): TraceEvent[] {
-    return this.traceEvents.map((event) => ({ ...event }))
+  traceSnapshot(): Trace[] {
+    return this.traces.map((trace) => ({ ...trace }))
   }
 }
 

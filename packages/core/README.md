@@ -22,11 +22,14 @@ can be configured with `logging`. See the
 for capture limits, redaction, and lifecycle boundaries.
 
 Import `trace(name, fn)` from `@breaklit/instrumentation` to record function
-boundaries. Reports and assertions receive `trace` events, while HTTP attempts
+boundaries. Reports and assertions receive `traces` events, while HTTP attempts
 and logs carry the enclosing `spanId`. Configure `tracing.maxSpans` to bound
 capture. Dropped spans fail the run without changing function execution.
 Terminal and JSON reports include traces. Nested HTML visualization is planned
 next. See the [tracing guide](https://github.com/vtfg/breaklit/blob/main/docs/guides/tracing.mdx).
+
+`RecordedRequest`, `Log`, and `Trace` are the exported types for entries in
+`requests`, `logs`, and `traces`.
 
 See the [Breaklit guide](https://github.com/vtfg/breaklit/blob/main/docs/quickstart.mdx) for setup,
 assertions, seeded replay, budgets, and supported runtime limits.

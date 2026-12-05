@@ -1,7 +1,7 @@
 import type {
-  LogEvent,
+  Log,
   LogOptions,
-  TraceEvent,
+  Trace,
   TraceOptions,
 } from "@breaklit/instrumentation"
 
@@ -75,7 +75,7 @@ export interface RequestCounter {
   count: number
 }
 
-export interface RequestEvent {
+export interface RecordedRequest {
   provider: string
   operation: string
   number: number
@@ -117,13 +117,13 @@ export interface RequestLimit {
 
 export interface RunMetrics {
   runId: string
-  logs: LogEvent[]
+  logs: Log[]
   droppedLogs: number
-  trace?: TraceEvent[]
+  traces?: Trace[]
   droppedSpans?: number
   scenarios: ScenarioConfiguration[]
   counters: RequestCounter[]
-  requests: RequestEvent[]
+  requests: RecordedRequest[]
   providers?: ProviderConfiguration[]
   blockedRequests?: BlockedRequest[]
   limit?: RequestLimit

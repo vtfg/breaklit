@@ -1,10 +1,10 @@
 export type {
+  Log,
   LogData,
-  LogEvent,
   LogOptions,
   SpanEnd,
   SpanStart,
-  TraceEvent,
+  Trace,
   TraceOptions,
 } from "@breaklit/instrumentation"
 
@@ -33,8 +33,8 @@ export type {
   ProviderConfiguration,
   ProviderDefinition,
   ProviderOperation,
+  RecordedRequest,
   RequestCounter,
-  RequestEvent,
   RequestLimit,
   RequiredFault,
   RunContext,

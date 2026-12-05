@@ -105,7 +105,7 @@ Named assertions can inspect `logs`:
 ```ts
 assertions: {
   "does not attempt publication": ({ logs }) =>
-    !logs.some((event) => event.name === "post.publish.attempt"),
+    !logs.some((log) => log.name === "post.publish.attempt"),
 }
 ```
 

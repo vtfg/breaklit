@@ -36,9 +36,9 @@ export class Reporter<T> {
     for (const provider of report.providers ?? []) {
       lines.push(`  ${provider.id}: ${provider.protectedOrigins.join(", ")}`)
     }
-    for (const blocked of report.blockedRequests ?? []) {
+    for (const blockedRequest of report.blockedRequests ?? []) {
       lines.push(
-        `Blocked: ${blocked.provider} ${blocked.method} ${blocked.origin} → ${blocked.reason}${blocked.spanId ? ` [${blocked.spanId}]` : ""}`,
+        `Blocked: ${blockedRequest.provider} ${blockedRequest.method} ${blockedRequest.origin} → ${blockedRequest.reason}${blockedRequest.spanId ? ` [${blockedRequest.spanId}]` : ""}`,
       )
     }
 
@@ -70,9 +70,9 @@ export class Reporter<T> {
       }
     }
 
-    for (const target of report.coverage.requirements) {
+    for (const requirement of report.coverage.requirements) {
       lines.push(
-        `Required ${target.provider}.${target.operation} ${target.fault}${target.number === undefined ? "" : ` #${target.number}`}: ${target.status}`,
+        `Required ${requirement.provider}.${requirement.operation} ${requirement.fault}${requirement.number === undefined ? "" : ` #${requirement.number}`}: ${requirement.status}`,
       )
     }
 
@@ -83,28 +83,28 @@ export class Reporter<T> {
       )
     }
 
-    if (report.trace?.length) {
+    if (report.traces?.length) {
       lines.push("", "Execution trace:")
 
       const ends = new Map(
-        report.trace
-          .filter((event) => event.kind === "span-end")
-          .map((event) => [event.spanId, event]),
+        report.traces
+          .filter((trace) => trace.kind === "span-end")
+          .map((trace) => [trace.spanId, trace]),
       )
 
-      for (const event of report.trace) {
-        if (event.kind !== "span-start") continue
+      for (const trace of report.traces) {
+        if (trace.kind !== "span-start") continue
 
-        const end = ends.get(event.spanId)
-        const parent = event.parentSpanId
-          ? ` (parent ${event.parentSpanId})`
+        const end = ends.get(trace.spanId)
+        const parent = trace.parentSpanId
+          ? ` (parent ${trace.parentSpanId})`
           : ""
         const outcome = end
           ? `${end.outcome} (${end.durationMs.toFixed(1)} ms)`
           : "pending"
 
         lines.push(
-          `  +${event.startedAtMs.toFixed(1)} ms ${event.spanId} ${event.name}${parent} → ${outcome}`,
+          `  +${trace.startedAtMs.toFixed(1)} ms ${trace.spanId} ${trace.name}${parent} → ${outcome}`,
         )
       }
     }

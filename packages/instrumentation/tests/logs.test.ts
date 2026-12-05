@@ -42,9 +42,7 @@ describe("Application instrumentation", () => {
         name: "finished",
       }),
     ])
-    expect(logs.snapshot().every((event) => event.data === undefined)).toBe(
-      true,
-    )
+    expect(logs.snapshot().every((log) => log.data === undefined)).toBe(true)
     expect(inspect).not.toHaveBeenCalled()
   })
 
@@ -130,7 +128,7 @@ describe("Application instrumentation", () => {
       log("small", { value: 1 })
     })
 
-    expect(logs.snapshot().map((event) => event.dataOmitted)).toEqual([
+    expect(logs.snapshot().map((log) => log.dataOmitted)).toEqual([
       true,
       true,
       undefined,

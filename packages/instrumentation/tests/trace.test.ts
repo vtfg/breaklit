@@ -37,27 +37,27 @@ describe("Execution tracing", () => {
 
     expect(await recording.run(() => outer())).toBe(value)
 
-    const events = recording.traceSnapshot()
+    const traces = recording.traceSnapshot()
 
-    expect(events.map((event) => [event.kind, event.name])).toEqual([
+    expect(traces.map((trace) => [trace.kind, trace.name])).toEqual([
       ["span-start", "outer"],
       ["span-start", "inner"],
       ["span-end", "inner"],
       ["span-end", "outer"],
     ])
-    expect(events[0]).toMatchObject({ runId: recording.id, spanId: "span-1" })
-    expect(events[1]).toMatchObject({
+    expect(traces[0]).toMatchObject({ runId: recording.id, spanId: "span-1" })
+    expect(traces[1]).toMatchObject({
       parentSpanId: "span-1",
       spanId: "span-2",
     })
-    expect(events[0]).not.toHaveProperty("parentSpanId")
-    expect(events[2]).toMatchObject({
+    expect(traces[0]).not.toHaveProperty("parentSpanId")
+    expect(traces[2]).toMatchObject({
       outcome: "returned",
       durationMs: expect.any(Number),
     })
-    expect(events.map((event) => event.seq)).toEqual([1, 2, 3, 4])
+    expect(traces.map((trace) => trace.seq)).toEqual([1, 2, 3, 4])
     expect(recording.snapshot()[0]?.spanId).toBe("span-2")
-    expect(JSON.stringify(events)).not.toContain("private-")
+    expect(JSON.stringify(traces)).not.toContain("private-")
   })
 
   it("preserves sync and async thrown values and the original promise", async () => {
@@ -80,8 +80,8 @@ describe("Execution tracing", () => {
     expect(
       recording
         .traceSnapshot()
-        .filter((event) => event.kind === "span-end")
-        .map((event) => event.outcome),
+        .filter((trace) => trace.kind === "span-end")
+        .map((trace) => trace.outcome),
     ).toEqual(["threw", "threw"])
     expect(JSON.stringify(recording.traceSnapshot())).not.toContain(
       "private-error",
@@ -101,7 +101,7 @@ describe("Execution tracing", () => {
 
     await recording.run(() => parent())
 
-    expect(recording.snapshot().map((event) => event.spanId)).toEqual([
+    expect(recording.snapshot().map((log) => log.spanId)).toEqual([
       "span-2",
       "span-3",
       "span-1",
@@ -109,8 +109,8 @@ describe("Execution tracing", () => {
     expect(
       recording
         .traceSnapshot()
-        .filter((event) => event.kind === "span-start")
-        .map((event) => event.parentSpanId),
+        .filter((trace) => trace.kind === "span-start")
+        .map((trace) => trace.parentSpanId),
     ).toEqual([undefined, "span-1", "span-1"])
   })
 

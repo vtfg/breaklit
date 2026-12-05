@@ -57,8 +57,8 @@ const report = await breaklit.run({
   assertions: {
     "returns the page": ({ execution }) =>
       execution.status === "returned" && Boolean(execution.value.markdown),
-    "keeps SDK retries inside one call": ({ trace: events, requests }) => {
-      const calls = events?.filter((event) => event.kind === "span-start") ?? []
+    "keeps SDK retries inside one call": ({ traces, requests }) => {
+      const calls = traces?.filter((trace) => trace.kind === "span-start") ?? []
       const call = calls[0]
 
       return (
@@ -80,7 +80,7 @@ An HTTP call made outside any traced function has no span ID.
 
 ## Recorded events
 
-`report.trace` contains `span-start` and `span-end` events. Each records the run
+`report.traces` contains `span-start` and `span-end` events. Each records the run
 ID, span ID, function name, sequence, Unix timestamp, and elapsed `startedAtMs`.
 A nested traced function records its enclosing `parentSpanId`. End events add
 `durationMs` and an `outcome` of `returned` or `threw`. A function still pending

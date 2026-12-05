@@ -1,7 +1,7 @@
 import type {
   CoverageReport,
   CoverageStatus,
-  RequestEvent,
+  RecordedRequest,
   RequestLimit,
   RequiredFault,
   ScenarioConfiguration,
@@ -14,42 +14,42 @@ export class Coverage {
   }[]
 
   constructor(
-    private readonly scenarios: readonly ScenarioConfiguration[],
+    private readonly configurations: readonly ScenarioConfiguration[],
     requirements: readonly RequiredFault[] = [],
   ) {
-    this.targets = requirements.map((target) => {
-      const configuration = scenarios.find(
-        (scenario) =>
-          scenario.provider === target.provider &&
-          scenario.operation === target.operation,
+    this.targets = requirements.map((requirement) => {
+      const configuration = configurations.find(
+        (configuration) =>
+          configuration.provider === requirement.provider &&
+          configuration.operation === requirement.operation,
       )
 
-      if (!configuration?.catalog?.includes(target.fault)) {
+      if (!configuration?.catalog?.includes(requirement.fault)) {
         throw new TypeError(
           "Required faults must reference a configured operation and a supported catalog error.",
         )
       }
 
       if (
-        target.number !== undefined &&
-        (!Number.isSafeInteger(target.number) || target.number < 1)
+        requirement.number !== undefined &&
+        (!Number.isSafeInteger(requirement.number) || requirement.number < 1)
       ) {
         throw new TypeError(
           "A required fault number must be a positive safe integer.",
         )
       }
 
-      return { target: { ...target }, configuration }
+      return { target: { ...requirement }, configuration }
     })
   }
 
   report(
-    requests: readonly RequestEvent[],
+    requests: readonly RecordedRequest[],
     limit?: RequestLimit,
   ): CoverageReport {
     return {
-      operations: this.scenarios.map((configuration) => {
-        const events = requests.filter(
+      operations: this.configurations.map((configuration) => {
+        const operationRequests = requests.filter(
           (request) =>
             request.provider === configuration.provider &&
             request.operation === configuration.operation,
@@ -65,25 +65,33 @@ export class Coverage {
           operation: configuration.operation,
           status: budget
             ? "budget-exceeded"
-            : events.some((event) => event.injected)
+            : operationRequests.some((request) => request.injected)
               ? "exercised"
               : "not-reached",
           faults: (configuration.catalog ?? []).map((fault) => ({
             fault,
-            status: this.status(configuration, events, fault, budget),
-            numbers: events
-              .filter((event) => event.injected && event.fault === fault)
-              .map((event) => event.number),
+            status: this.status(
+              configuration,
+              operationRequests,
+              fault,
+              budget,
+            ),
+            numbers: operationRequests
+              .filter((request) => request.injected && request.fault === fault)
+              .map((request) => request.number),
           })),
-          steps: (configuration.steps ?? []).map((outcome, index) => {
+          steps: (configuration.steps ?? []).map((step, index) => {
             const number = index + 1
-            const event = events.find((request) => request.number === number)
+            const request = operationRequests.find(
+              (request) => request.number === number,
+            )
 
             return {
               number,
-              outcome,
+              outcome: step,
               status:
-                event?.injected && (event.outcome ?? event.scenario) === outcome
+                request?.injected &&
+                (request.outcome ?? request.scenario) === step
                   ? "exercised"
                   : budget && number > budget.maxCalls
                     ? "budget-exceeded"
@@ -93,7 +101,7 @@ export class Coverage {
         }
       }),
       requirements: this.targets.map(({ target, configuration }) => {
-        const events = requests.filter(
+        const matchingRequests = requests.filter(
           (request) =>
             request.provider === target.provider &&
             request.operation === target.operation,
@@ -108,7 +116,7 @@ export class Coverage {
           ...target,
           status: this.status(
             configuration,
-            events,
+            matchingRequests,
             target.fault,
             budget,
             target.number,
@@ -120,17 +128,17 @@ export class Coverage {
 
   private status(
     configuration: ScenarioConfiguration,
-    events: readonly RequestEvent[],
+    requests: readonly RecordedRequest[],
     fault: string,
     budget?: RequestLimit,
     number?: number,
   ): CoverageStatus {
     if (
-      events.some(
-        (event) =>
-          event.injected &&
-          event.fault === fault &&
-          (number === undefined || event.number === number),
+      requests.some(
+        (request) =>
+          request.injected &&
+          request.fault === fault &&
+          (number === undefined || request.number === number),
       )
     ) {
       return "exercised"
@@ -149,13 +157,13 @@ export class Coverage {
     if (budget && (number === undefined || number > budget.maxCalls))
       return "budget-exceeded"
 
-    const observed =
+    const observedRequests =
       number === undefined
-        ? events
-        : events.filter((event) => event.number === number)
+        ? requests
+        : requests.filter((request) => request.number === number)
 
     return configuration.scenario === "random" &&
-      observed.some((event) => event.injected)
+      observedRequests.some((request) => request.injected)
       ? "not-scheduled"
       : "not-reached"
   }

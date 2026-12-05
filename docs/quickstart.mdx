@@ -117,7 +117,7 @@ const report = await breaklit.run({
   ],
   assertions: {
     "records a support handoff": ({ logs }) =>
-      logs.some((event) => event.name === "support.handoff"),
+      logs.some((log) => log.name === "support.handoff"),
     "returns a customer reply": ({ execution }) =>
       execution.status === "returned" && execution.value.trim().length > 0,
   },
