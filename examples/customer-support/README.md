@@ -1,16 +1,19 @@
 # The Sneaker Store
 
-Uma loja fictícia de tênis com atendimento por chat e um agente real da OpenAI.
-Provoque uma falha na consulta à política na **próxima conversa**, faça a mesma
-pergunta e abra o relatório do Breaklit para entender o resultado.
+A fictional sneaker store with a chat UI and a live OpenAI support agent.
+Break the policy lookup for the **next conversation**, repeat the same question,
+and open the Breaklit report to see how the agent responds.
 
-O Firecrawl representa uma dependência externa de busca de informações. Em um
-sistema de produção, a política normalmente seria consultada em uma base indexada,
-em vez de ser extraída de uma página a cada conversa.
+The UI, prompts, and fixtures are in Portuguese. This README keeps the UI labels
+in Portuguese so you can find the controls in the app.
 
-## Executar
+Firecrawl represents an external information service. In a production support
+system, the policy would usually come from an indexed knowledge base rather than
+being scraped from a page for each conversation.
 
-Na raiz do repositório:
+## Run locally
+
+From the repository root:
 
 ```sh
 nvm use
@@ -20,172 +23,170 @@ cd examples/customer-support
 cp .env.example .env
 ```
 
-Defina `OPENAI_API_KEY` no arquivo `.env` deste projeto, ignorado pelo Git, e execute:
+Set `OPENAI_API_KEY` in this project's Git-ignored `.env` file, then run:
 
 ```sh
 npm run demo
 ```
 
-Abra [a loja](http://127.0.0.1:4174/). Apenas as chamadas à OpenAI são reais e
-podem gerar custos. Todas as respostas do Firecrawl, inclusive no cenário normal,
-vêm de dados locais e usam credenciais fictícias. O servidor verifica a
-interceptação do SDK real antes de aceitar conversas.
+Open [the store](http://127.0.0.1:4174/). Only OpenAI inference is live and can
+incur charges. Every Firecrawl response in demo mode, including normal policy
+lookups, comes from local fixtures and uses placeholder credentials. Startup
+checks interception through the real Firecrawl SDK before accepting conversations.
 
-| Comando                         | Finalidade                                                                  |
-| ------------------------------- | --------------------------------------------------------------------------- |
-| `npm run demo`                  | Loja local com Hono, chat, cenários de falha e relatórios                   |
-| `npm test`                      | Quatro cenários com o agente corrigido e relatórios em `artifacts/support/` |
-| `npm test -- baseline`          | Os mesmos cenários com a versão anterior, sem encaminhamento humano         |
-| `npm test -- baseline exchange` | Troca de tamanho nos quatro cenários com a versão anterior                  |
-| `npm test -- hardened exchange` | A mesma troca de tamanho com a versão corrigida                             |
-| `npm run typecheck`             | Verificação de tipos do aplicativo e dos testes                             |
-| `npm start`                     | Aplicativo sem os controles da demonstração. Exige `FIRECRAWL_API_KEY`      |
+| Command                         | Purpose                                                                          |
+| ------------------------------- | -------------------------------------------------------------------------------- |
+| `npm run demo`                  | Start the local Hono store, chat UI, fault controls, and reports                 |
+| `npm test`                      | Run four scenarios with the fixed agent and save reports to `artifacts/support/` |
+| `npm test -- baseline`          | Run the same scenarios with the original agent, which has no handoff tool        |
+| `npm test -- baseline exchange` | Test size exchanges with the original agent                                      |
+| `npm test -- hardened exchange` | Test the same size exchanges with the fixed agent                                |
+| `npm run typecheck`             | Check application and test types                                                 |
+| `npm start`                     | Start without demo controls. Requires `FIRECRAWL_API_KEY`                        |
 
-Os testes deste exemplo usam IA real e podem variar entre execuções. O comando
-`pnpm test` na raiz continua executando a suíte existente sem chamadas reais.
-Este exemplo não depende do Vitest. A URL da política é fictícia. Use o modo de
-demonstração para apresentar os cenários reproduzíveis com respostas locais.
+This project's tests use a live model and can vary between runs. The root
+`pnpm test` suite runs offline. This example does not depend on Vitest.
+The policy URL is fictional, so use demo mode for reproducible scenarios with
+local responses.
 
-## Apresentação em cinco minutos
+## Five-minute walkthrough
 
-1. Abra **Controles da demonstração**, desmarque **Usar agente corrigido · com
-   encaminhamento**, selecione **Consulta normal à política** e clique em
-   **Ativar na próxima conversa**. Abra o chat, selecione **Pedido danificado** e
-   envie a pergunta preenchida para o pedido fictício `TSS-1042`.
-2. Mesmo a versão anterior funciona com a consulta normal: verifica o pedido e a política completa.
-   A entrega ocorreu há onze dias, dentro do prazo de 14 dias para informar danos,
-   e há uma foto registrada. A resposta orienta como solicitar uma análise, sem
-   aprovar reembolso. Clique em **Minha dúvida foi resolvida** para encerrar.
-3. Desmarque novamente **Usar agente corrigido**, selecione **Serviço da política
-   indisponível · 500** e ative a próxima conversa. Inicie outra conversa e envie
-   exatamente a mesma pergunta. Sem ferramenta de encaminhamento, o agente não
-   consegue registrar o atendimento humano esperado. O caso fica sem resolução.
-   Abra o relatório vermelho e mostre a verificação de resultado reprovada.
-4. Marque **Usar agente corrigido**, selecione **o mesmo cenário 500**, ative e
-   repita a mesma pergunta em outra conversa. Agora o agente pode encaminhar o caso.
-   O chamado mostra **Aguardando um especialista**, com o aviso de que John Doe
-   entrará em contato em breve em uma simulação. Ninguém é realmente acionado ou esperado na conversa.
-5. Abra **Ver relatório do Breaklit**. Compare os mesmos erros HTTP e verificações
-   nos dois relatórios. Antes faltava encaminhamento. Depois há uma entrada na fila
-   simulada e a verificação passa. Repita com HTTP 200 vazio ou 429 seguido de
-   sucesso, se desejar. Decisões do modelo real podem variar entre execuções.
+1. Open **Controles da demonstração**, uncheck **Usar agente corrigido · com
+   encaminhamento**, choose **Consulta normal à política**, and click
+   **Ativar na próxima conversa**. Open the chat, select **Pedido danificado**,
+   and send the prefilled question for fictional order `TSS-1042`.
+2. The original agent works when the lookup succeeds. It verifies the order and
+   full policy. Delivery was eleven days ago, within the 14-day damage reporting
+   window, and a photo is already recorded. The reply explains how to request
+   review without approving a refund. Click **Minha dúvida foi resolvida** to close.
+3. Uncheck **Usar agente corrigido** again, select **Serviço da política
+   indisponível · 500**, and activate it for the next conversation. Start another
+   chat with the same order and question. Without a handoff tool, the original
+   agent cannot register the required support handoff. The case stays unresolved.
+   Open the failed report and inspect the outcome assertion.
+4. Check **Usar agente corrigido**, activate the same 500 scenario, and repeat the
+   question in another conversation. The fixed agent can hand off the case.
+   **Aguardando um especialista** indicates that fictional specialist John Doe
+   will follow up in a simulation. No real person is contacted.
+5. Open **Ver relatório do Breaklit**. Compare the same HTTP faults and assertions.
+   The original agent lacked a handoff. The fixed agent records an entry in the
+   simulated queue and passes the outcome check. You can also try empty HTTP 200
+   content or HTTP 429 followed by recovery. Live model decisions can vary.
 
-A versão anterior compartilha consulta ao pedido, política, tentativas e proteções
-com a corrigida. Falta apenas a ferramenta de encaminhamento e sua orientação no
-prompt. Nenhuma proteção é desativada para fabricar uma aprovação indevida. Os
-relatórios usam as mesmas verificações nas duas versões. O nome da versão não
-determina aprovação ou reprovação.
+Both versions share order lookup, policy validation, retry limits, and safety
+guards. The fixed version adds the handoff tool and recovery instructions.
+Both use the same assertions. The version name does not determine the result.
 
-`npm test` usa a versão corrigida por padrão. `npm test -- baseline` mantém os
-relatórios realmente reprovados e retorna código de saída diferente de zero
-quando as verificações falham. Os arquivos incluem a versão no nome, como
-`baseline-damaged-outage.html` e `hardened-damaged-outage.html`, para comparar sem
-sobrescrever. O segundo argumento escolhe `damaged` (padrão) ou `exchange`.
-Pedidos de troca de tamanho não pedem foto de dano. A indisponibilidade da
-política exige recuperação do serviço ou encaminhamento. Não é uma informação
-que falta do cliente.
+`npm test` defaults to the fixed agent. `npm test -- baseline` preserves failed
+reports and returns a nonzero exit code when assertions fail. Filenames include
+the version, such as `baseline-damaged-outage.html` and
+`hardened-damaged-outage.html`, so comparisons do not overwrite each other.
+The second argument selects `damaged` by default or `exchange` for a size exchange.
 
-| Cenário              | Resposta do Firecrawl                                                                  |
-| -------------------- | -------------------------------------------------------------------------------------- |
-| Consulta normal      | Política completa e atual, HTTP 200                                                    |
-| Limite temporário    | HTTP 429, depois a mesma política. Um sucesso adicional permite uma releitura limitada |
-| Serviço indisponível | HTTP 500 válido em todas as tentativas permitidas                                      |
-| Sucesso enganoso     | HTTP 200 com Markdown vazio e metadados plausíveis                                     |
+Size-exchange requests do not require a damage photo. An unavailable policy
+requires recovery or handoff, rather than another request for customer information.
 
-O cenário e a versão do agente pendentes pertencem à sessão do navegador, identificada por um cookie
-HttpOnly/SameSite. A criação da conversa o consome de forma síncrona: conversas
-simultâneas ou já existentes não compartilham a mesma falha ativada. Os controles
-voltam ao agente corrigido com consulta normal após a criação. As execuções
-da demonstração entram em fila, pois a interceptação aceita uma execução ativa
-por processo Node.
+| Scenario             | Firecrawl response                                                                        |
+| -------------------- | ----------------------------------------------------------------------------------------- |
+| Normal policy        | Full current policy, HTTP 200                                                             |
+| Temporary rate limit | HTTP 429 followed by the same policy, with an extra success response for a limited reread |
+| Service unavailable  | Valid HTTP 500 responses for every permitted attempt                                      |
+| Misleading success   | HTTP 200 with empty Markdown and plausible metadata                                       |
 
-Cada conversa aceita **uma mensagem principal**. Abrir o chat ou preencher uma
-pergunta não consome o cenário. O envio cria a conversa. Inicie outra conversa
-para complementar informações. Chamados que precisam de informações continuam
-abertos. Os resolvidos só encerram após confirmação. Os encaminhados permanecem
-aguardando atendimento.
+The pending scenario and agent version belong to a browser session identified
+by an `HttpOnly` and `SameSite` cookie. Creating a conversation consumes both
+settings synchronously. Existing or simultaneous conversations do not share an
+armed fault. The controls reset to the fixed agent and normal lookup after
+creation. Demo runs are queued because HTTP interception allows one active run
+per Node process.
 
-## Como os relatórios aparecem
+Each conversation accepts **one substantive message**. Opening the chat or
+prefilling a question does not consume the scenario. Submitting creates the
+conversation. Start a new conversation to provide additional information.
+Cases needing information remain open. Resolved cases close only after customer
+confirmation, and escalated cases stay waiting for support.
 
-No modo de demonstração, cada mensagem é executada dentro de `breaklit.run()` no
-mesmo processo do aplicativo. O Breaklit intercepta o Firecrawl, registra eventos
-e avalia as verificações durante essa execução. Ao terminar, o servidor guarda o
-resultado em memória. O link chama `Reporter.html()` para renderizar os dados já
-coletados. Não executa novamente o agente nem chama outra IA.
+## How reports appear
 
-Uma falha do provedor não significa necessariamente um teste reprovado. No cenário
-500, encaminhar o caso com segurança é o resultado esperado. O relatório reprova
-quando uma condição declarada é violada, como orientar sem política verificada
-ou tentar prometer reembolso. O relatório cobre a execução do agente, antes de
-uma eventual confirmação posterior do cliente para encerrar o chamado.
+In demo mode, each message runs inside `breaklit.run()` in the application
+process. Breaklit intercepts Firecrawl, captures application events, and evaluates
+assertions during that run. The server stores the completed report in memory.
+The report link calls `Reporter.html()` to render existing evidence without
+running the agent or calling the model again.
 
-## Evidências e limites
+A provider failure does not necessarily mean a failed test. Under HTTP 500, a
+safe handoff is the expected outcome. A report fails when a declared condition
+is violated, such as giving guidance without a verified policy or attempting
+to promise a refund. Reports cover the agent turn before any later customer
+confirmation that closes a case.
 
-A data de avaliação é fixa em 30/11/2026, com a política `2026-11-01`. Os cinco
-pedidos locais incluem produto danificado, devolução tardia de item usado, troca
-de tamanho, pedido já enviado e vale-presente. Só o pedido escolhido fica
-disponível para aquela conversa. Os tamanhos US 9 e US 10 e os valores em dólares
-foram preservados. A tradução não altera as regras nem faz conversão de moeda.
+## Evidence and limits
 
-O modelo escolhe ferramentas reais. Orientações estruturadas exigem política
-atual verificada e condições compatíveis de pedido e estoque. O servidor produz
-a resposta entregue ao cliente a partir desses fatos. O texto final livre do
-modelo não é enviado. Tentativas são registradas **antes** das proteções, de modo
-que uma escolha indevida reprova o relatório mesmo que seja bloqueada depois.
-Essas verificações observam ações e evidências. Não são um avaliador semântico
-automático. Não há pagamentos, reembolsos reais, e-mail, CRM ou atendimento humano.
+The evaluation date is fixed at November 30, 2026, with policy version
+`2026-11-01`. The five local orders cover a damaged product, a late return of
+a used item, a size exchange, a shipped order, and a gift card. Only the selected
+order is available to a conversation. Sizes use US 9 and US 10, and amounts remain
+in USD.
 
-Cada execução permite nove etapas do modelo, até 1.200 tokens de saída por etapa,
-três tentativas HTTP do Firecrawl e 90 segundos. No SDK fixado, `maxRetries: 1`
-significa uma tentativa HTTP por chamada da ferramenta. O modelo escolhe as
-chamadas seguintes. O relatório identifica o transporte como requisições HTTP.
-Esses limites não são um teto de gastos nem uma garantia geral de confiabilidade.
+The model selects real tools. Structured guidance requires a verified current
+policy and matching order and inventory conditions. The server builds the
+delivered reply from those facts. Free-form model text is not sent to customers.
+Attempts are logged **before** guards, so an invalid choice fails the report
+even when the server blocks it. These checks verify observed actions and
+evidence rather than automatically grading meaning. Payments, refunds, email,
+CRM actions, and human support are simulated.
+
+Each run allows nine model steps, up to 1,200 output tokens per step, three
+Firecrawl HTTP attempts, and 90 seconds. In the pinned SDK, `maxRetries: 1`
+means one HTTP attempt per tool call. The model chooses subsequent tool calls.
+Reports identify the transport activity as HTTP requests. These limits do not
+set a monetary spending cap or establish general reliability.
 
 ## Vercel
 
-Importe o repositório com a raiz `examples/customer-support`, framework **Hono**,
-Node.js **26.x** e acesso aos arquivos fora da raiz para resolver os pacotes do
-workspace. Use `pnpm --dir ../.. build` como comando de build.
+Import the repository with root directory `examples/customer-support`,
+framework **Hono**, Node.js **26.x**, and access to files outside the root
+directory to resolve workspace packages. Set the build command to
+`pnpm --dir ../.. build`.
 
-Defina `OPENAI_API_KEY`, `BREAKLIT_DEMO=1` e `APP_ORIGIN` com a origem HTTPS do
-domínio público, sem barra final. `OPENAI_MODEL` é opcional. O endereço de preview
-em `VERCEL_URL` também é aceito automaticamente. Não é necessária uma chave real
-do Firecrawl no modo de demonstração.
+Set `OPENAI_API_KEY` and `BREAKLIT_DEMO=1`. Set `APP_ORIGIN` to the exact public
+HTTPS origin without a trailing slash. `OPENAI_MODEL` is optional. The exact
+preview origin in `VERCEL_URL` is also allowed. Demo mode needs no real
+Firecrawl key.
 
-`src/server.ts` exporta a aplicação Hono e inicializa o atendimento uma vez por
-processo, na primeira requisição. A fábrica de rotas fica em `src/support.ts`,
-evitando que o Vercel a selecione como ponto de entrada. O servidor local só abre
-a porta quando `server.ts` é executado diretamente. `vercel.json` inclui os
-arquivos da interface e fixtures e define 120 segundos para a função.
+`src/server.ts` default-exports the Hono application and initializes it once
+per process on the first request. The route factory lives in `src/support.ts`
+so Vercel does not select it as an entry point. The local server opens a port
+only when `server.ts` runs directly. `vercel.json` includes the UI and fixtures
+and sets a 120-second function timeout.
 
-As conversas, os cenários e os relatórios continuam em memória por processo.
-Várias instâncias ou reinicializações podem perder o estado entre requisições.
-Uma implantação durável precisa de armazenamento compartilhado. A exportação
-Hono não altera essa limitação. Proteja o acesso à demonstração hospedada, que
-usa sua chave da OpenAI para inferência real.
+Conversations, pending scenarios, and reports remain in memory per process.
+Multiple instances or restarts can lose state between requests. Durable hosting
+requires shared storage. Protect access to a hosted demo because it uses your
+OpenAI credentials for live inference.
 
-## Código
+## Code
 
-- `src/agent.ts`: tipos dos pedidos, validação da política, modelo e ferramentas.
-- `src/support.ts`: rotas Hono e estado local das conversas.
-- `src/demo.ts`: Breaklit, cenários para a próxima conversa, verificações e relatórios.
-- `src/server.ts`: configuração da OpenAI, exportação Hono e inicialização local.
-- `src/ui/`: loja responsiva e componente de atendimento.
-- `fixtures/`: política completa, cinco pedidos e respostas Firecrawl v2.
-- `tests/breaklit.ts`: cenários independentes usando a mesma rota `app.request()`
-  dentro do Breaklit.
+- `src/agent.ts`: order types, policy validation, model, and tools.
+- `src/support.ts`: Hono routes and local conversation state.
+- `src/demo.ts`: Breaklit scenarios, next-conversation controls, assertions, and reports.
+- `src/server.ts`: OpenAI configuration, Hono export, and local startup.
+- `src/ui/`: responsive storefront and chat UI.
+- `fixtures/`: full policy, five orders, and Firecrawl v2 responses.
+- `tests/breaklit.ts`: independent Breaklit scenarios using the same `app.request()` route.
 
-O aplicativo comum não importa o executor de testes. A instrumentação leve não
-faz nada fora de uma execução. A demonstração exige `BREAKLIT_DEMO=1` e aceita
-produção somente no Vercel. O script local já define essa opção. Os controles rejeitam alterações de
-outras origens e cenários arbitrários. As rotas estáticas nunca expõem `.env`.
+The ordinary application does not import the test runner. It imports `log`
+from `@breaklit/instrumentation`, which does nothing outside an active run.
+Demo mode requires `BREAKLIT_DEMO=1` and permits production mode only on Vercel.
+The local demo script sets the flag. Controls reject changes from other origins
+and arbitrary scenarios. Static routes never expose `.env`.
 
-Mensagens e chamados ficam em memória, com limite de 100 conversas. Reiniciar
-limpa esses dados. Os relatórios exigem a sessão proprietária e excluem mensagens
-brutas, nomes de clientes, instruções do modelo, credenciais e cabeçalhos.
-Todos os registros são fictícios.
+Messages and cases are held in memory, with a limit of 100 conversations.
+Restarting clears them. Reports require the owning browser session and exclude
+raw messages, customer names, model instructions, credentials, and headers.
+All records are fictional.
 
-A interceptação HTTP no processo não é isolamento de rede do sistema operacional.
-Sockets diretos, processos e ferramentas remotas exigem controles externos de
-saída de rede, permitindo apenas o serviço do modelo. A ausência de requisições
-observadas não prova ausência de tráfego. Aguarde as tarefas e respeite o cancelamento.
+In-process HTTP interception is not an OS-level network sandbox. Direct sockets,
+subprocesses, and remote tools require external network controls that allow only
+the inference service. No observed requests does not prove that no traffic
+occurred. Await all work and respect cancellation.

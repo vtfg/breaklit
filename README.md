@@ -30,7 +30,8 @@ npm install firecrawl@4.57.0
 [The Sneaker Store](examples/customer-support/README.md) is a complete Hono
 application with a chat UI and a live OpenAI agent through Vercel AI SDK. Compare
 agent versions under simulated Firecrawl failures and inspect the Breaklit report.
-The example is in Portuguese and declares its own dependencies and scripts.
+The UI is in Portuguese, and the README is in English. The example declares its
+own dependencies and scripts.
 OpenAI inference is live and can incur charges.
 
 ## Development
